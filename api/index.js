@@ -1,6 +1,15 @@
 import { neon } from "@neondatabase/serverless";
 
-let sql;
+let sql, ready;
+const SCHEMA = [
+ "CREATE TABLE IF NOT EXISTS users(id SERIAL PRIMARY KEY, pseudo TEXT UNIQUE NOT NULL, hash TEXT NOT NULL, salt TEXT NOT NULL, prompt TEXT DEFAULT 'Envoie-moi un message anonyme', open INTEGER DEFAULT 1, words TEXT DEFAULT '')",
+ "CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, uid INTEGER NOT NULL, exp INTEGER NOT NULL)",
+ "CREATE TABLE IF NOT EXISTS msgs(id SERIAL PRIMARY KEY, uid INTEGER NOT NULL, text TEXT NOT NULL, sender TEXT NOT NULL, at INTEGER NOT NULL)",
+ "CREATE TABLE IF NOT EXISTS blocks(uid INTEGER, sender TEXT, PRIMARY KEY(uid,sender))",
+ "CREATE TABLE IF NOT EXISTS reports(id SERIAL PRIMARY KEY, uid INTEGER, text TEXT, sender TEXT, at INTEGER)",
+ "CREATE TABLE IF NOT EXISTS rate(k TEXT PRIMARY KEY, n INTEGER, reset INTEGER)"
+];
+const initDb = async () => { for (const q of SCHEMA) await sql.query(q); };
 const toPg = s => { let i = 0; return s.replace(/\?(\d*)/g, (_, n) => "$" + (n || ++i)); };
 const DB = {
   prepare: s => ({ bind: (...a) => {
@@ -32,8 +41,8 @@ async function api(req, env, path) {
   const q = (s, ...a) => env.DB.prepare(s).bind(...a);
   const m = req.method;
   const jar = Object.fromEntries((req.headers.get("Cookie") || "").split("; ").map(c => c.split("=")));
-  const ip = await hmac(req.headers.get("x-real-ip") || "local", env.APP_SECRET);
-  if (m !== "GET" && URL.parse(req.headers.get("Origin") || "")?.host !== req.headers.get("host")) throw new Fail("Origine refusée", 403);
+  const ip = await hmac(req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local", env.APP_SECRET);
+  if (m !== "GET" && (() => { try { return new URL(req.headers.get("Origin") || "").host; } catch {} })() !== req.headers.get("host")) throw new Fail("Origine refusée", 403);
   const [exp, sig] = (jar.g || "").split(".");
   const human = +exp > now() && sig === await hmac("gate" + exp + ip, env.APP_SECRET);
   const user = jar.s ? await q("SELECT u.* FROM sessions s JOIN users u ON u.id=s.uid WHERE s.token=? AND s.exp>?", await sha(jar.s), now()).first() : null;
@@ -132,6 +141,7 @@ async function handle(req) {
   try {
     if (!env.APP_SECRET || !env.DATABASE_URL || !env.TURNSTILE_SECRET) throw new Error("Variables .env manquantes");
     sql ||= neon(env.DATABASE_URL);
+    await (ready ||= initDb().catch(e => { ready = null; throw e; }));
     if (path === "cron") {
       if (!env.CRON_SECRET || req.headers.get("authorization") !== "Bearer " + env.CRON_SECRET) return json({ error: "Refusé" }, 401);
       await DB.batch([DB.prepare("DELETE FROM sessions WHERE exp<?").bind(now()), DB.prepare("DELETE FROM rate WHERE reset<?").bind(now()), DB.prepare("DELETE FROM msgs WHERE at<?").bind(now() - 31536000)]);
