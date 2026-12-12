@@ -7,8 +7,8 @@ const HEAD = "Question anonyme", QUESTION = "Écris-moi de façon anonyme";
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const COLORS = ["#d8c9ff", "#ffc4d9", "#bfe3ff", "#c0f0d8", "#ffe2a8", "#dcdce4"];
 const NET = {
-  instagram: { name: "Instagram", color: "#ffc4d9", app: "instagram://story-camera", icon: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/>' },
   snapchat: { name: "Snapchat", color: "#fff17a", app: "snapchat://", icon: '<path d="M12 3c3 0 4.5 2.2 4.5 5v2.5l2 .8c-.4 1-1.3 1.4-2.2 1.5.4 1 1.2 1.7 2.2 2-1 1-2.3 1-3.5 1.2-.6 1.1-1.6 1.2-3 3-1.4-1.8-2.4-1.9-3-3-1.2-.2-2.5-.2-3.5-1.2 1-.3 1.8-1 2.2-2-.9-.1-1.8-.5-2.2-1.5l2-.8V8c0-2.8 1.5-5 4.5-5z"/>' },
+  instagram: { name: "Instagram", color: "#ffc4d9", app: "instagram://story-camera", icon: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/>' },
   whatsapp: { name: "WhatsApp", color: "#b4ecc9", app: "whatsapp://", web: u => "https://wa.me/?text=" + encodeURIComponent(u), icon: '<path d="M4 20l1.3-4.2A8 8 0 1 1 8.3 18.8z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 .8c-.8-.3-1.8-1.3-2.1-2.1l.8-1-1-2z" fill="currentColor" stroke="none"/>' },
   x: { name: "X", color: "#dcdce4", web: u => "https://x.com/intent/post?text=" + encodeURIComponent(u), icon: '<path d="M5 4l14 16M19 4L5 20"/>' },
 };
@@ -42,7 +42,7 @@ const pf = () => NET[store.get("pf")] ? store.get("pf") : "instagram";
 
 /* ───────── helpers DOM ───────── */
 function h(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
-const ico = (d, cls = "") => h("span", { className: "ico " + cls, innerHTML: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` });
+const ico = (d, cls = "") => h("span", { className: "ico " + cls, innerHTML: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` });
 const card = (...k) => h("div", { className: "card" }, ...k);
 const ttl = t => h("h1", { className: "ttl" }, t);
 const mascot = (c = "") => h("img", { src: "/logo.png", className: "mascot " + c, alt: "Logo MistDrop", width: 88, height: 88 });
@@ -141,7 +141,9 @@ async function shareStory(net, card) {
     catch (e) { if (e.name === "AbortError") return; }
   }
   download(blob);
-  toast(`Image enregistrée, lien copié. Ajoute-la à ta story ${n.name}.`);
+  let pasted = false;
+  try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); pasted = true; } catch { /* non supporté */ }
+  toast(pasted ? `Image copiée et enregistrée. Colle-la dans ta story ${n.name}.` : `Image enregistrée, lien copié. Ajoute-la à ta story ${n.name}.`);
   if (touch && n.app) setTimeout(() => { location.href = n.app; }, 1000);
   else if (n.web) setTimeout(() => open(n.web(url), "_blank", "noopener"), 1000);
 }
@@ -202,19 +204,21 @@ function activity(list) {
   draw(); return box;
 }
 
-/* ───────── navigation ───────── */
-const NAV = [["jouer", "/jouer", ICONS.home, "Jouer"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["fav", "/boite", ICONS.star, "Favoris"], ["share", null, ICONS.share, "Partager"], ["set", "/reglages", ICONS.set, "Réglages"]];
+/* ───────── navigation (menu en haut) ───────── */
+const NAV = [["jouer", "/jouer", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["share", null, ICONS.share, "Partager"], ["fav", "/boite", ICONS.star, "Favoris"], ["set", "/reglages", ICONS.set, "Réglages"]];
 const navKey = () => { const s = location.pathname.split("/")[1]; return s === "jouer" ? "jouer" : s === "boite" ? (tab === "fav" ? "fav" : "boite") : s === "reglages" ? "set" : ""; };
 const nav = () => {
   const cur = navKey(), unread = cfg.user?.unread || 0;
-  return h("aside", { className: "side", id: "dock-nav" },
-    h("a", { href: "/jouer", className: "brand" }, h("img", { src: "/logo.png", alt: "", width: 32, height: 32 }), "MistDrop"),
+  const badge = () => unread ? h("i", { className: "nb" }, unread > 9 ? "9+" : String(unread)) : null;
+  return h("div", { className: "topbar", id: "dock-nav", role: "banner" },
+    h("a", { href: "/jouer", className: "brand" }, h("img", { src: "/logo.png", alt: "", width: 34, height: 34 }), "MistDrop"),
     h("nav", { className: "menu", ariaLabel: "Navigation principale" }, ...NAV.map(([k, href, ic, label]) => {
-      const cls = "ni" + (k === cur ? " on" : ""), kids = [ico(ic), label, k === "boite" && unread ? h("i", { className: "nb" }, String(unread)) : null];
-      if (!href) return h("button", { type: "button", className: cls, onclick: act(() => shareStory(pf(), ownCard(pf()))) }, ...kids);
-      return h("a", { href, className: cls, onclick: () => { if (k === "fav") tab = "fav"; if (k === "boite") tab = "all"; } }, ...kids);
+      const props = { className: "ni" + (k === cur ? " on" : "") + (k === "share" ? " mid" : ""), ariaLabel: label, title: label };
+      const kids = [ico(ic), k === "boite" ? badge() : null];
+      if (!href) return h("button", { type: "button", ...props, onclick: act(() => shareStory(pf(), ownCard(pf()))) }, ...kids);
+      return h("a", { href, ...props, onclick: () => { if (k === "fav") tab = "fav"; if (k === "boite") tab = "all"; } }, ...kids);
     })),
-    h("div", { className: "side-foot" }, h("span", {}, "@" + cfg.user.pseudo), h("button", { type: "button", className: "ib", ariaLabel: "Copier mon lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy))));
+    h("a", { href: "/boite", className: "bell", ariaLabel: "Messages", onclick: () => { tab = "all"; } }, ico(ICONS.bell), badge()));
 };
 const refreshNav = () => $("#dock-nav")?.replaceWith(nav());
 
@@ -284,31 +288,26 @@ const views = {
 
   async play() {
     const u = cfg.user, list = await api("inbox"), week = list.filter(m => dayIdx(m.at) < 7).length;
-    let net = pf();
-    const preview = sticker(HEAD, QUESTION, NET[net].color);
-    const shareBtn = pbtn("", () => shareStory(net, ownCard(net)), "pri");
-    const label = () => shareBtn.replaceChildren(ico(NET[net].icon), "Partager en story " + NET[net].name);
-    label();
-
-    const share = h("section", { className: "card sharecard" },
-      h("span", { className: "lbl" }, "Choisis ton réseau"),
-      pills(net, k => { net = k; preview.style.setProperty("--c", NET[k].color); label(); }),
-      shareBtn,
-      h("p", { className: "hint" }, "Une image de ta carte avec ton lien est créée pour ta story."),
-      h("div", { className: "urlrow" }, h("span", { className: "urltxt" }, myUrl().replace(/^https?:\/\//, "")),
-        h("button", { type: "button", className: "ib", ariaLabel: "Copier le lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy))));
-
-    const tile = (n, l, href, hot) => {
-      const num = h("span", { className: "tile-n" }, "0"); countUp(num, n);
-      return h(href ? "a" : "div", { className: "tile" + (hot ? " hot" : ""), ...(href && { href }) }, num, h("span", { className: "tile-l" }, l));
+    const total = h("div", { className: "big" }, "0"); countUp(total, list.length);
+    const actions = h("div", { className: "actions" }, ...Object.entries(NET).map(([k, v]) =>
+      h("button", { type: "button", className: "action", onclick: act(() => { store.set("pf", k); return shareStory(k, ownCard(k)); }) },
+        h("span", { className: "action-i" }, ico(v.icon)), h("span", {}, v.name))));
+    const stat = (n, label, icon, color, href) => {
+      const num = h("div", { className: "stat-n" }, "0"); countUp(num, n);
+      return h("a", { href, className: "card stat" }, h("span", { className: "stat-i", style: "background:" + color }, ico(icon)), num, h("span", { className: "muted" }, label));
     };
     return [
-      h("header", { className: "top" }, h("div", {}, h("p", { className: "cap" }, "Bonjour"), h("h1", { className: "pgt" }, "@" + u.pseudo))),
+      nav(),
       !u.open && h("p", { className: "warn" }, "Ta boîte est fermée : rouvre-la dans les réglages pour recevoir des messages."),
       h("div", { className: "cols" },
-        h("div", { className: "col" }, h("div", { className: "hero" }, preview), share),
-        h("div", { className: "col" }, h("div", { className: "tiles" }, tile(list.length, "reçus", "/boite"), tile(u.unread, "non lus", "/boite", u.unread > 0), tile(week, "cette semaine")), activity(list))),
-      nav()];
+        h("div", { className: "num" }, h("p", { className: "hello" }, "Salut, ", h("b", {}, "@" + u.pseudo)), total, h("p", { className: "muted" }, "messages reçus")),
+        h("div", { className: "actions-wrap" }, actions, h("p", { className: "hint left" }, "Touche un réseau : l’image de ta carte est créée et prête pour ta story.")),
+        h("section", { className: "cardbox" }, h("h2", { className: "sec" }, "Ta carte"),
+          h("div", { className: "hero" }, sticker(HEAD, QUESTION, NET[pf()].color)),
+          h("div", { className: "urlrow" }, h("span", { className: "urltxt" }, myUrl().replace(/^https?:\/\//, "")),
+            h("button", { type: "button", className: "ib", ariaLabel: "Copier le lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy)))),
+        h("div", { className: "stats" }, stat(u.unread, "non lus", ICONS.mail, "#ff7a3d", "/boite"), stat(week, "cette semaine", ICONS.send, "#8b5cf6", "/boite")),
+        h("div", { className: "actw" }, activity(list)))];
   },
 
   async inbox() {
@@ -335,14 +334,14 @@ const views = {
             tab === "all" ? pbtn("Partager mon lien", () => shareStory(pf(), ownCard(pf())), "pri") : null)]));
     };
     draw();
-    return [h("div", { className: "stack w760" },
+    return [nav(), h("div", { className: "stack w760" },
       h("header", { className: "top" }, h("div", {}, h("h1", { className: "pgt" }, "Boîte"), h("p", { className: "cap" }, unread ? unread + (unread > 1 ? " messages non lus" : " message non lu") : "Tout est lu"))),
-      tabs, box), nav()];
+      tabs, box)];
   },
 
   async detail(id) {
     const m = (await api("inbox")).find(x => x.id == id);
-    if (!m) return [h("div", { className: "stack" }, h("header", { className: "top" }, backLink()), card("Message introuvable.")), nav()];
+    if (!m) return [nav(), h("div", { className: "stack" }, h("header", { className: "top" }, backLink()), card("Message introuvable."))];
     if (!m.seen) { await api("msg/" + id + "/seen", "POST"); cfg = await api("config"); }
     let color = COLORS[0], net = pf();
     const stk = sticker("Message anonyme", m.text, color);
@@ -364,8 +363,8 @@ const views = {
       h("span", { className: "lbl" }, "Couleur de la carte"), h("div", { className: "sws" }, ...swatches),
       h("span", { className: "lbl" }, "Répondre sur"), pills(net, k => { net = k; label(); }), reply,
       h("div", { className: "arows" }, fav, arch, save_, del, rpt));
-    return [h("header", { className: "top" }, backLink(), h("p", { className: "cap" }, "Message reçu"), h("span")),
-      h("div", { className: "dgrid" }, h("div", {}, stk, h("p", { className: "when" }, ago(m.at))), panel), nav()];
+    return [nav(), h("header", { className: "top" }, backLink(), h("p", { className: "cap" }, "Message reçu"), h("span")),
+      h("div", { className: "dgrid" }, h("div", {}, stk, h("p", { className: "when" }, ago(m.at))), panel)];
   },
 
   settings() {
@@ -373,7 +372,7 @@ const views = {
     const mk = (name, ph, type = "text") => h("input", { name, placeholder: ph, type, required: type === "password", ariaLabel: ph, autocomplete: "off" });
     const form = (title, fields, label, submit, cls = "pri") => h("form", { className: "card", onsubmit: act(e => submit(Object.fromEntries(new FormData(e.target)))) }, h("h3", {}, title), ...fields, h("button", { className: "pillbtn " + cls }, label));
     const words = mk("words", "Mots à bloquer, séparés par des virgules"); words.value = u.words;
-    return [h("header", { className: "top" }, h("h1", { className: "pgt" }, "Réglages")),
+    return [nav(), h("header", { className: "top" }, h("h1", { className: "pgt" }, "Réglages")),
       h("div", { className: "grid2" },
         h("div", { className: "card me full" }, mascot("sm"), h("div", {}, h("b", {}, "@" + u.pseudo), h("small", {}, myUrl().replace(/^https?:\/\//, "")))),
         form("Ma boîte", [words, h("label", { className: "row switch" }, h("span", {}, "Recevoir des messages", h("small", { className: "muted" }, "Désactive pour fermer ta boîte")), open, h("i", { className: "trk" }))], "Enregistrer",
@@ -383,8 +382,7 @@ const views = {
           btn("Exporter mes données", async () => download(new Blob([JSON.stringify(await api("export"), null, 2)]), "mes-donnees.json"), "pillbtn soft"),
           btn("Me déconnecter", async () => { await api("logout", "POST"); await go("/"); }, "pillbtn soft"),
           h("div", { className: "links" }, link("Aide", "/aide", "u"), link("Confidentialité et règles", "/confidentialite", "u"))),
-        form("Supprimer mon compte", [h("p", {}, "Tous tes messages seront supprimés définitivement."), mk("password", "Mot de passe", "password")], "Supprimer mon compte", async d => { await api("account", "DELETE", d); await go("/"); }, "soft danger")),
-      nav()];
+        form("Supprimer mon compte", [h("p", {}, "Tous tes messages seront supprimés définitivement."), mk("password", "Mot de passe", "password")], "Supprimer mon compte", async d => { await api("account", "DELETE", d); await go("/"); }, "soft danger"))];
   },
 
   async profile(pseudo) {
