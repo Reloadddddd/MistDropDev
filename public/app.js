@@ -19,6 +19,7 @@ function form(label, fields, submit) {
 const go = async path => { history.pushState(null, "", path); await start(); };
 const share = async url => { if (navigator.share) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); toast("Lien copié"); } };
 
+const logoImg = Object.assign(new Image(), { src: "/logo.png" });
 function image(prompt, text) {
   const c = h("canvas", { width: 1080, height: 1920 }), x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 1080, 1920);
   g.addColorStop(0, "#b25fc8"); g.addColorStop(1, "#160b28"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
@@ -27,12 +28,13 @@ function image(prompt, text) {
   let line = "", y = 750;
   for (const ch of text) { if (x.measureText(line + ch).width > 900) { x.fillText(line, 540, y); y += 80; line = ""; } line += ch; }
   x.fillText(line, 540, y); x.font = "bold 44px system-ui"; x.fillText("MistDrop", 540, 1780);
+  if (logoImg.complete) { x.save(); x.beginPath(); x.roundRect(480, 1580, 120, 120, 32); x.clip(); x.drawImage(logoImg, 480, 1580, 120, 120); x.restore(); }
   h("a", { href: c.toDataURL(), download: "mistdrop.png" }).click();
 }
 
 const views = {
   home() {
-    return [title("Dis-le sans", "dire qui tu es."), h("p", { className: "muted" }, "Partage ton lien, reçois des messages anonymes de tes amis. Réseau 100 % français."),
+    return [h("img", { src: "/logo.png", className: "hero", alt: "Logo MistDrop", width: 120, height: 120 }), title("Dis-le sans", "dire qui tu es."), h("p", { className: "muted" }, "Partage ton lien, reçois des messages anonymes de tes amis. Réseau 100 % français."),
       card(h("h2", {}, "Télécharger MistDrop"), btn("Installer l’application", async () => {
         if (installEvent) return installEvent.prompt();
         toast("iPhone : Partager puis « Sur l’écran d’accueil ». Ailleurs : menu du navigateur puis « Installer ».");
