@@ -3,7 +3,7 @@ let cfg, tab = "all", range = 7, ob = { m: 7, y: new Date().getFullYear() - 18, 
 const store = { get: k => { try { return localStorage.getItem(k); } catch { } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
 const pf = () => store.get("pf") || "instagram";
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const THEMES = [["#a874ff", "#6a3df0"], ["#ff4f9a", "#ff8a3d"], ["#22c7ff", "#4f6bff"], ["#2fe0a0", "#12b5d0"], ["#ffb23d", "#ff5a5f"], ["#2b2b34", "#5c5c6b"]];
+const THEMES = [["#d8c9ff", "#bda8ff"], ["#ffcadb", "#ffb0c8"], ["#c3e6ff", "#a4d4ff"], ["#c4f3dd", "#a4e8c8"], ["#ffe6b3", "#ffd48a"], ["#dcdce4", "#c3c3d0"]];
 const QUESTIONS = ["Célibataire ?", "Dis-moi un secret sur moi", "Décris-moi en trois mots", "Ta première impression de moi ?", "Embrasse, épouse ou bloque : qui ?", "Un truc que t’as jamais osé me dire ?", "Si tu pouvais changer un truc chez moi ?"];
 const HEAD = "envoie-moi des messages anonymes !";
 const PLAT = {
@@ -28,6 +28,7 @@ const ICONS = {
   check: '<path d="M5 12l5 5 9-10"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   send: '<path d="M4 12l16-8-6 16-3-7z"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/>',
   shield: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>'
 };
 function h(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
@@ -53,41 +54,43 @@ const ago = t => { const s = Math.max(1, Math.floor(Date.now() / 1000 - t)), f =
 const save = async o => { const u = cfg.user; await api("settings", "POST", { prompt: u.prompt, words: u.words, open: u.open, ...o }); cfg = await api("config"); };
 const screen = (cls, ...k) => h("div", { className: "screen " + cls }, h("div", { className: "inner" }, ...k));
 const back = () => h("button", { type: "button", className: "bk", ariaLabel: "Retour", onclick: () => history.back() }, ico(ICONS.left));
-const sticker = (t, head, body) => h("div", { className: "stk" }, h("div", { className: "stk-top b" + t }, h("span", { className: "stk-h" }, head)), h("div", { className: "stk-bot" }, body));
-const pills = (cur, pick) => { const box = h("div", { className: "pf" }); const draw = c => box.replaceChildren(...Object.entries(PLAT).map(([k, v]) => h("button", { type: "button", className: "p-" + k + (k === c ? " on" : ""), ariaLabel: v[0], onclick: () => { pick(k); draw(k); } }, ico(v[1])))); draw(cur); return box; };
+const sticker = (t, head, body) => h("div", { className: "stk" }, h("div", { className: "stk-top b" + t }, head), h("div", { className: "stk-bot" }, body));
+const pills = (cur, pick) => { const box = h("div", { className: "pf" }); const draw = c => box.replaceChildren(...Object.entries(PLAT).map(([k, v]) => h("button", { type: "button", className: "p-" + k + (k === c ? " on" : ""), onclick: () => { pick(k); draw(k); } }, ico(v[1]), v[0]))); draw(cur); return box; };
 const pickPf = k => { store.set("pf", k); };
-const dock = (...k) => h("div", { className: "dock" }, ...k);
 const pbtn = (label, fn, cls, icon) => { const b = btn("", fn, "pillbtn " + cls); if (icon) b.append(ico(icon)); b.append(label); return b; };
 const sec = (a, b) => h("h2", { className: "sec" }, a, b && h("small", {}, b));
-const backLink = () => { const a = link("", "/boite", "ib"); a.setAttribute("aria-label", "Retour"); a.append(ico(ICONS.left)); return a; };
+const backLink = () => { const a = link("", "/boite", "ib"); a.setAttribute("aria-label", "Retour à la boîte"); a.append(ico(ICONS.left)); return a; };
+const dayIdx = t => Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t * 1000).setHours(0, 0, 0, 0)) / 864e5);
 
-/* navigation flottante */
-const NAV = [["jouer", "/jouer", ICONS.home, "Jouer"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["share", null, ICONS.share, "Partager mon lien"], ["fav", "/boite", ICONS.star, "Favoris"], ["set", "/reglages", ICONS.set, "Réglages"]];
+/* navigation : barre en bas sur mobile, barre latérale sur PC */
+const NAV = [["jouer", "/jouer", ICONS.home, "Jouer"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["fav", "/boite", ICONS.star, "Favoris"], ["share", null, ICONS.share, "Partager"], ["set", "/reglages", ICONS.set, "Réglages"]];
 const navKey = () => { const s = location.pathname.split("/")[1]; return s === "jouer" ? "jouer" : s === "boite" ? (tab === "fav" ? "fav" : "boite") : s === "reglages" ? "set" : ""; };
 const nav = () => {
   const cur = navKey(), unread = cfg.user?.unread || 0;
-  return h("nav", { className: "navbar", id: "dock-nav", ariaLabel: "Navigation principale" }, ...NAV.map(([k, href, ic, label]) => {
-    const cls = "ni" + (k === cur ? " on" : "") + (k === "share" ? " mid" : "");
-    const kids = [ico(ic), k === "boite" && unread ? h("i", { className: "nb" }, String(unread)) : null];
-    if (!href) return h("button", { type: "button", className: cls, ariaLabel: label, title: label, onclick: act(() => shareTo(pf(), myUrl())) }, ...kids);
-    return h("a", { href, className: cls, ariaLabel: label, title: label, onclick: () => { if (k === "fav") tab = "fav"; if (k === "boite") tab = "all"; } }, ...kids);
-  }));
+  return h("aside", { className: "side", id: "dock-nav" },
+    h("a", { href: "/jouer", className: "brand" }, h("img", { src: "/logo.png", alt: "", width: 32, height: 32 }), "MistDrop"),
+    h("nav", { className: "menu", ariaLabel: "Navigation principale" }, ...NAV.map(([k, href, ic, label]) => {
+      const cls = "ni" + (k === cur ? " on" : ""), kids = [ico(ic), label, k === "boite" && unread ? h("i", { className: "nb" }, String(unread)) : null];
+      if (!href) return h("button", { type: "button", className: cls, onclick: act(() => shareTo(pf(), myUrl())) }, ...kids);
+      return h("a", { href, className: cls, onclick: () => { if (k === "fav") tab = "fav"; if (k === "boite") tab = "all"; } }, ...kids);
+    })),
+    h("div", { className: "side-foot" }, h("span", {}, "@" + cfg.user.pseudo), h("button", { type: "button", className: "ib", ariaLabel: "Copier mon lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy))));
 };
 const refreshNav = () => $("#dock-nav")?.replaceWith(nav());
 
 const logoImg = Object.assign(new Image(), { src: "/logo.png" });
 function image(prompt, text, t = 0) {
-  const c = h("canvas", { width: 1080, height: 1920 }), x = c.getContext("2d"), [a, b] = THEMES[t], F = "Inter, system-ui, sans-serif";
-  const g = x.createLinearGradient(0, 0, 1080, 1920); g.addColorStop(0, "#1a1033"); g.addColorStop(1, "#5a2fd0"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
-  x.fillStyle = "#fff"; x.beginPath(); x.roundRect(80, 560, 920, 700, 64); x.fill();
-  const gg = x.createLinearGradient(80, 560, 1000, 760); gg.addColorStop(0, a); gg.addColorStop(1, b);
-  x.save(); x.beginPath(); x.roundRect(80, 560, 920, 230, [64, 64, 0, 0]); x.clip(); x.fillStyle = gg; x.fillRect(80, 560, 920, 230); x.restore();
-  x.textAlign = "center"; x.fillStyle = "#fff"; x.font = "800 52px " + F; x.fillText(HEAD, 540, 690, 820);
-  x.fillStyle = "#111"; x.font = "800 52px " + F;
-  let line = "", y = 920; const lines = [];
-  for (const w of text.split(/\s+/)) { const n = line ? line + " " + w : w; if (x.measureText(n).width > 820 && line) { lines.push(line); line = w; } else line = n; }
-  lines.push(line); y = 1025 - (lines.length - 1) * 33; lines.slice(0, 6).forEach(l => { x.fillText(l, 540, y, 820); y += 66; });
-  x.fillStyle = "#fff"; x.font = "800 48px " + F; x.fillText("MistDrop", 540, 1780);
+  const c = h("canvas", { width: 1080, height: 1920 }), x = c.getContext("2d"), [a, b] = THEMES[t], S = '"Instrument Serif", Georgia, serif', F = 'Manrope, system-ui, sans-serif';
+  const g = x.createRadialGradient(240, 200, 40, 540, 960, 1400); g.addColorStop(0, "#3d2d78"); g.addColorStop(1, "#0d0c12"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+  x.fillStyle = "#fbfaff"; x.beginPath(); x.roundRect(80, 560, 920, 720, 56); x.fill();
+  const gg = x.createLinearGradient(80, 560, 1000, 780); gg.addColorStop(0, a); gg.addColorStop(1, b);
+  x.save(); x.beginPath(); x.roundRect(80, 560, 920, 200, [56, 56, 0, 0]); x.clip(); x.fillStyle = gg; x.fillRect(80, 560, 920, 200); x.restore();
+  x.textAlign = "center"; x.fillStyle = "#1a1626"; x.font = "500 40px " + F; x.fillText(HEAD, 540, 676, 820);
+  x.font = "400 78px " + S;
+  let line = "", y = 0; const lines = [];
+  for (const w of text.split(/\s+/)) { const n = line ? line + " " + w : w; if (x.measureText(n).width > 800 && line) { lines.push(line); line = w; } else line = n; }
+  lines.push(line); const ls = lines.slice(0, 5); y = 1020 - (ls.length - 1) * 44 + 26; ls.forEach(l => { x.fillText(l, 540, y, 800); y += 88; });
+  x.fillStyle = "#f1eff7"; x.font = "500 44px " + F; x.fillText("MistDrop", 540, 1780);
   if (logoImg.complete) { x.save(); x.beginPath(); x.roundRect(480, 1590, 120, 120, 32); x.clip(); x.drawImage(logoImg, 480, 1590, 120, 120); x.restore(); }
   h("a", { href: c.toDataURL(), download: "mistdrop.png" }).click();
 }
@@ -108,8 +111,7 @@ const ab = (icon, label, fn, cls = "") => { const l = h("span", { className: "lb
 
 /* graphique d'activité (messages reçus par jour) */
 function activity(list) {
-  const box = h("section", { className: "glass act" }), t0 = new Date().setHours(0, 0, 0, 0);
-  const idx = t => Math.round((t0 - new Date(t * 1000).setHours(0, 0, 0, 0)) / 864e5);
+  const box = h("section", { className: "card act" }), idx = dayIdx;
   const draw = () => {
     const n = range, b = Array(n).fill(0); let prev = 0;
     for (const m of list) { const d = idx(m.at); if (d >= 0 && d < n) b[n - 1 - d]++; else if (d >= n && d < 2 * n) prev++; }
@@ -126,7 +128,7 @@ function activity(list) {
       labs.append(h("small", { className: i === n - 1 ? "today" : "" }, n === 7 ? d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "") : i % (n > 15 ? 6 : 3) === 0 ? String(d.getDate()) : ""));
     });
     box.replaceChildren(...[
-      h("div", { className: "act-h" }, h("b", {}, "Activité"), seg),
+      h("div", { className: "act-h" }, "Activité", seg),
       h("div", { className: "act-n" }, String(cur)),
       h("p", { className: "cap" }, cur === 1 ? "message sur " + n + " jours" : "messages sur " + n + " jours"),
       dl !== null && h("span", { className: "delta" + (dl < 0 ? " dn" : "") }, (dl < 0 ? "↓ " : "↑ ") + Math.abs(dl) + " % vs période précédente"),
@@ -137,9 +139,11 @@ function activity(list) {
 
 const views = {
   splash() {
-    return screen("sun", h("div", { className: "mid" }, h("div", { className: "hero3" }, mascot("big"), sticker(1, HEAD, QUESTIONS[0])), h("h1", { className: "word" }, "MistDrop"), h("p", { className: "tag" }, "Reçois les messages anonymes de tes amis.")),
+    const art = h("div", { className: "hero3" }, mascot("big"), sticker(1, HEAD, QUESTIONS[0]));
+    const text = h("div", { className: "sp-copy" }, h("h1", { className: "word" }, "MistDrop"), h("p", { className: "tag" }, "Un lien à mettre en story, et tes amis t’écrivent sans se montrer."),
       h("div", { className: "bot" }, h("button", { className: "white", onclick: () => go("/age") }, "Commencer"), link("J’ai déjà un compte", "/connexion", "ghost"),
-        h("p", { className: "legal" }, "En continuant, tu acceptes nos ", link("Conditions d’utilisation", "/confidentialite", "u"), " et notre ", link("Politique de confidentialité", "/confidentialite", "u"), ".")));
+        h("p", { className: "legal" }, "En continuant, tu acceptes nos ", link("conditions d’utilisation", "/confidentialite", "u"), " et notre ", link("politique de confidentialité", "/confidentialite", "u"), ".")));
+    return screen("sun splash", art, text);
   },
   age() {
     const yr = new Date().getFullYear(), years = Array.from({ length: 90 }, (_, i) => yr - 10 - i), note = h("p", { className: "agetxt" }), go2 = nextBtn("Continuer");
@@ -148,13 +152,13 @@ const views = {
     go2.onclick = () => { ob.ageOk = true; go("/plateforme"); };
     const w = h("div", { className: "wheels" }, wheel(MONTHS, ob.m, i => { ob.m = i; upd(); }, "wm"), wheel(years.map(String), years.indexOf(ob.y), i => { ob.y = years[i]; upd(); }, "wy"));
     upd();
-    return screen("dark", back(), h("h1", { className: "sh" }, "Confirme ton âge"), w, h("div", { className: "bot" }, note, go2));
+    return screen("dark", back(), h("h1", { className: "sh" }, "Quelle est ta date de naissance ?"), w, h("div", { className: "bot" }, note, go2));
   },
   plat() {
     const go2 = h("button", { className: "white", onclick: () => { store.set("pf", ob.plat); go("/pseudo"); } }, "Continuer"), box = h("div", { className: "opts" });
     const draw = () => box.replaceChildren(...Object.entries(PLAT).map(([k, v]) => h("button", { type: "button", className: "opt" + (ob.plat === k ? " on" : ""), onclick: () => { ob.plat = k; draw(); } }, ico(v[1], "pi i-" + k), v[0], h("i", { className: "rdot" }))));
     draw();
-    return screen("dark", back(), h("h1", { className: "sh" }, "Où veux-tu utiliser MistDrop ?"), box, h("div", { className: "bot" }, go2));
+    return screen("dark", back(), h("h1", { className: "sh" }, "Où vas-tu partager ton lien ?"), box, h("div", { className: "bot" }, go2));
   },
   pseudo() {
     const [lab, inp] = pillInput("pseudo", "pseudo", "text", "@"), b = nextBtn("Continuer"), ok = () => /^[a-z0-9_]{3,20}$/.test(inp.value);
@@ -162,7 +166,7 @@ const views = {
     inp.oninput = () => { inp.value = inp.value.toLowerCase().replace(/\s/g, ""); b.disabled = !ok(); };
     const f = h("form", { className: "fs", onsubmit: act(() => { if (!ok()) throw new Error("3 à 20 caractères : lettres, chiffres et _."); ob.pseudo = inp.value; return go("/motdepasse"); }) }, lab, b, h("p", { className: "hint" }, "3 à 20 caractères : lettres, chiffres et _."));
     setTimeout(() => inp.focus(), 50);
-    return screen("dark", back(), h("h1", { className: "sh" }, "Choisis un pseudo"), f);
+    return screen("dark", back(), h("h1", { className: "sh" }, "Choisis ton pseudo"), f);
   },
   pw() {
     const [lab, inp] = pillInput("password", "mot de passe", "password"), b = nextBtn("Créer mon compte");
@@ -184,68 +188,79 @@ const views = {
     return screen("dark", back(), h("h1", { className: "sh" }, "Content de te revoir"), f);
   },
   async play() {
-    const u = cfg.user, list = await api("inbox"), dots = [];
-    const car = h("div", { className: "car", role: "list" }, ...QUESTIONS.map((q, i) => h("button", { type: "button", role: "listitem", className: "qcard" + (q === u.prompt ? " on" : ""), onclick: act(async e => { await save({ prompt: q }); car.querySelectorAll(".qcard").forEach(c => c.classList.toggle("on", c === e.currentTarget)); toast("Question choisie"); }) }, sticker(i % 6, HEAD, q))));
+    const u = cfg.user, list = await api("inbox"), dots = [], week = list.filter(m => dayIdx(m.at) < 7).length;
+    const car = h("div", { className: "car", role: "list" }, ...QUESTIONS.map((q, i) => {
+      const c = h("div", { role: "listitem", tabIndex: 0, className: "qcard" + (q === u.prompt ? " on" : ""),
+        onclick: act(async () => { await save({ prompt: q }); car.querySelectorAll(".qcard").forEach(x => x.classList.toggle("on", x === c)); toast("Question choisie"); }),
+        onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); c.click(); } } }, sticker(i % 6, HEAD, q));
+      return c;
+    }));
     const dotBox = h("div", { className: "dots" }, ...QUESTIONS.map((_, i) => { const d = h("i", { className: i ? "" : "on" }); dots.push(d); return d; }));
     car.onscroll = () => { const i = Math.round(car.scrollLeft / (car.children[0].offsetWidth + 14)); dots.forEach((d, j) => d.classList.toggle("on", i === j)); };
     let p = pf(), shareBtn;
-    const qa = (icon, label, fn) => h("button", { type: "button", className: "qa", onclick: act(fn) }, h("span", { className: "qa-i" }, ico(icon)), label);
-    const bell = h("a", { href: "/boite", className: "ib bell", ariaLabel: "Ma boîte" }, ico(ICONS.bell), u.unread ? h("i", { className: "dot" }) : null);
     shareBtn = pbtn("Partager sur " + PLAT[p][0], () => shareTo(p, myUrl()), "pri", PLAT[p][1]);
+    const linkCard = h("section", { className: "card linkcard" }, h("span", { className: "lbl" }, "Ton lien"),
+      h("div", { className: "urlrow" }, h("span", { className: "urltxt" }, myUrl().replace(/^https?:\/\//, "")), h("button", { type: "button", className: "ib", ariaLabel: "Copier le lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy))),
+      h("span", { className: "lbl" }, "Partager sur"), pills(p, k => { p = k; pickPf(k); shareBtn.replaceChildren(ico(PLAT[k][1]), "Partager sur " + PLAT[k][0]); }), shareBtn);
+    const tile = (n, l, href, hot) => h(href ? "a" : "div", { className: "tile" + (hot ? " hot" : ""), ...(href && { href }) }, h("span", { className: "tile-n" }, String(n)), h("span", { className: "tile-l" }, l));
     return [
-      h("header", { className: "top" }, h("p", { className: "hello" }, "Salut, ", h("b", {}, "@" + u.pseudo)), bell),
-      h("section", { className: "hero" }, h("div", { className: "big" }, String(list.length)), h("p", { className: "cap" }, list.length === 1 ? "message reçu" : "messages reçus"), u.unread ? link(u.unread + (u.unread > 1 ? " nouveaux" : " nouveau"), "/boite", "badge") : null),
+      h("header", { className: "top" }, h("div", {}, h("p", { className: "cap" }, "Bonjour"), h("h1", { className: "pgt" }, "@" + u.pseudo))),
       !u.open && h("p", { className: "warn" }, "Ta boîte est fermée : rouvre-la dans les réglages pour recevoir des messages."),
-      h("div", { className: "qas" }, qa(ICONS.copy, "Copier", () => copy(myUrl())), qa(ICONS.share, "Partager", () => shareTo(p, myUrl())), h("a", { href: "/boite", className: "qa" }, h("span", { className: "qa-i" }, ico(ICONS.inbox)), "Ma boîte")),
-      btn(myUrl().replace(/^https?:\/\//, ""), () => copy(myUrl()), "url"),
-      sec("Ta question", "Touche pour choisir"), car, dotBox,
-      sec("Partager sur"), pills(p, k => { p = k; pickPf(k); shareBtn.replaceChildren(ico(PLAT[k][1]), "Partager sur " + PLAT[k][0]); }), shareBtn,
-      activity(list), nav()];
+      h("div", { className: "cols" },
+        h("div", { className: "col" }, linkCard, sec("Ta question", "Touche une carte pour la choisir"), car, dotBox),
+        h("div", { className: "col" }, h("div", { className: "tiles" }, tile(list.length, "reçus", "/boite"), tile(u.unread, "non lus", "/boite", u.unread > 0), tile(week, "cette semaine")), activity(list))),
+      nav()];
   },
   async inbox() {
-    const list = await api("inbox"), t0 = new Date().setHours(0, 0, 0, 0), unread = list.filter(m => !m.seen && !m.arch).length;
+    const list = await api("inbox"), unread = list.filter(m => !m.seen && !m.arch).length;
     const count = { all: list.filter(m => !m.arch).length, fav: list.filter(m => m.fav && !m.arch).length, arch: list.filter(m => m.arch).length };
-    const box = h("section", { className: "inbox-list" }), chips = h("div", { className: "seg full" });
-    const dayLabel = t => { const d = Math.round((t0 - new Date(t * 1000).setHours(0, 0, 0, 0)) / 864e5); return d === 0 ? "Aujourd’hui" : d === 1 ? "Hier" : new Date(t * 1000).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); };
-    const row = (m, i) => { const a = h("a", { href: "/boite/" + m.id, className: "irow" + (m.seen ? " read" : "") }, h("img", { src: "/logo.png", className: "av", alt: "", width: 48, height: 48 }), h("div", { className: "it" }, h("b", {}, m.seen ? m.text : "Nouveau message"), h("small", {}, ago(m.at) + (m.fav ? " · Favori" : ""))), m.seen ? ico(ICONS.right, "chev") : h("i", { className: "udot" })); a.style.setProperty("--i", Math.min(i, 8)); return a; };
+    const box = h("section", { className: "inbox-list" }), tabs = h("div", { className: "tabs", role: "tablist" });
+    const dayLabel = t => { const d = dayIdx(t); return d === 0 ? "Aujourd’hui" : d === 1 ? "Hier" : new Date(t * 1000).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); };
+    const row = (m, i) => { const a = h("a", { href: "/boite/" + m.id, className: "irow" + (m.seen ? " read" : "") }, h("span", { className: "ic" }, ico(ICONS.mail)), h("div", { className: "it" }, h("b", {}, m.seen ? m.text : "Nouveau message"), h("small", {}, ago(m.at) + (m.fav ? " · favori" : ""))), m.seen ? ico(ICONS.right, "chev") : h("i", { className: "udot" })); a.style.setProperty("--i", Math.min(i, 8)); return a; };
     const draw = () => {
-      chips.replaceChildren(...[["all", "Tous"], ["fav", "Favoris"], ["arch", "Archivés"]].map(([k, l]) => h("button", { type: "button", className: tab === k ? "on" : "", onclick: () => { tab = k; draw(); refreshNav(); } }, l + " " + count[k])));
+      tabs.replaceChildren(...[["all", "Tous"], ["fav", "Favoris"], ["arch", "Archivés"]].map(([k, l]) => h("button", { type: "button", role: "tab", className: tab === k ? "on" : "", onclick: () => { tab = k; draw(); refreshNav(); } }, l + " (" + count[k] + ")")));
       const items = list.filter(m => tab === "arch" ? m.arch : tab === "fav" ? m.fav && !m.arch : !m.arch), groups = [];
       items.forEach(m => { const l = dayLabel(m.at), g = groups.at(-1); if (g && g[0] === l) g[1].push(m); else groups.push([l, [m]]); });
       let n = 0;
-      box.replaceChildren(...(groups.length ? groups.flatMap(([l, ms]) => [h("h3", { className: "grp" }, l), h("div", { className: "glass ilist" }, ...ms.map(m => row(m, n++)))])
+      box.replaceChildren(...(groups.length ? groups.flatMap(([l, ms]) => [h("h3", { className: "grp" }, l), h("div", { className: "ilist" }, ...ms.map(m => row(m, n++)))])
         : [h("div", { className: "empty" }, mascot(), h("b", {}, tab === "all" ? "Aucun message pour l’instant" : "Rien ici pour le moment"), h("span", {}, "Partage ton lien pour recevoir des messages anonymes."), tab === "all" ? pbtn("Partager mon lien", () => shareTo(pf(), myUrl()), "pri") : null)]));
     };
     draw();
-    return [h("header", { className: "top" }, h("div", {}, h("h1", { className: "pgt" }, "Boîte"), h("p", { className: "cap" }, unread ? unread + (unread > 1 ? " non lus" : " non lu") : "Tout est lu")), h("button", { type: "button", className: "ib", ariaLabel: "Copier mon lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.link))), chips, box, nav()];
+    return [h("div", { className: "stack w760" }, h("header", { className: "top" }, h("div", {}, h("h1", { className: "pgt" }, "Boîte"), h("p", { className: "cap" }, unread ? unread + (unread > 1 ? " messages non lus" : " message non lu") : "Tout est lu"))), tabs, box), nav()];
   },
   async detail(id) {
     const u = cfg.user, m = (await api("inbox")).find(x => x.id == id);
-    if (!m) return [h("div", { className: "dtop" }, backLink(), h("span"), h("span")), card("Message introuvable.")];
+    if (!m) return [h("div", { className: "stack" }, h("header", { className: "top" }, backLink()), card("Message introuvable.")), nav()];
     if (!m.seen) { await api("msg/" + id + "/seen", "POST"); cfg = await api("config"); }
     let t = 0, p = pf(), rep; const stk = sticker(0, HEAD, m.text);
-    const sw = THEMES.map((_, i) => h("button", { type: "button", className: "sw b" + i + (i ? "" : " on"), ariaLabel: "Thème " + (i + 1), onclick: () => { t = i; stk.firstChild.className = "stk-top b" + i; sw.forEach((s, j) => s.classList.toggle("on", j === i)); } }));
-    const fav = ab(ICONS.star, "Favori", async () => { await api(`msg/${id}/fav`, "POST"); m.fav = 1 - m.fav; fav.classList.toggle("on", !!m.fav); }, m.fav ? "on" : "");
-    const arch = ab(ICONS.archive, m.arch ? "Désarchiver" : "Archiver", async l => { await api(`msg/${id}/arch`, "POST"); m.arch = 1 - m.arch; l.textContent = m.arch ? "Désarchiver" : "Archiver"; });
-    const down = ab(ICONS.down, "Image", () => image(u.prompt, m.text, t));
-    const del = ab(ICONS.trash, "Supprimer", async () => { await api("msg/" + id, "DELETE"); await go("/boite"); }, "bad");
-    return [h("div", { className: "dtop" }, backLink(), pills(p, k => { p = k; pickPf(k); rep.replaceChildren(ico(PLAT[k][1]), "Répondre sur " + PLAT[k][0]); }), h("span")),
-      h("p", { className: "when" }, ago(m.at)), stk, h("div", { className: "sws" }, ...sw),
-      h("div", { className: "acts4" }, fav, arch, down),
-      dock(rep = pbtn("Répondre sur " + PLAT[p][0], () => { image(u.prompt, m.text, t); shareTo(p, myUrl()); }, "pri", PLAT[p][1]), btn("Supprimer", async () => { await api("msg/" + id, "DELETE"); await go("/boite"); }, "txt"), btn("Signaler et bloquer", async () => { await api("msg/" + id + "/report", "POST"); toast("Signalé et bloqué"); await go("/boite"); }, "txt danger"))];
+    const sw = THEMES.map((_, i) => h("button", { type: "button", className: "sw b" + i + (i ? "" : " on"), ariaLabel: "Couleur " + (i + 1), onclick: () => { t = i; stk.firstChild.className = "stk-top b" + i; sw.forEach((s, j) => s.classList.toggle("on", j === i)); } }));
+    const arow = (icon, label, fn, cls = "") => { const l = h("span", {}, label), b = h("button", { type: "button", className: "arow " + cls, onclick: act(() => fn(l, b)) }, ico(icon), l); return b; };
+    const fav = arow(ICONS.star, "Ajouter aux favoris", async l => { await api(`msg/${id}/fav`, "POST"); m.fav = 1 - m.fav; fav.classList.toggle("on", !!m.fav); l.textContent = m.fav ? "Retirer des favoris" : "Ajouter aux favoris"; }, m.fav ? "on" : "");
+    if (m.fav) fav.lastChild.textContent = "Retirer des favoris";
+    const arch = arow(ICONS.archive, m.arch ? "Désarchiver" : "Archiver", async l => { await api(`msg/${id}/arch`, "POST"); m.arch = 1 - m.arch; l.textContent = m.arch ? "Désarchiver" : "Archiver"; });
+    const down = arow(ICONS.down, "Enregistrer l’image", () => image(u.prompt, m.text, t));
+    const del = arow(ICONS.trash, "Supprimer", async () => { await api("msg/" + id, "DELETE"); await go("/boite"); });
+    const rpt = arow(ICONS.shield, "Signaler et bloquer l’expéditeur", async () => { await api("msg/" + id + "/report", "POST"); toast("Signalé et bloqué"); await go("/boite"); }, "danger");
+    rep = pbtn("Répondre sur " + PLAT[p][0], () => { image(u.prompt, m.text, t); shareTo(p, myUrl()); }, "pri", PLAT[p][1]);
+    const panel = h("section", { className: "card dpanel" }, h("span", { className: "lbl" }, "Couleur de la carte"), h("div", { className: "sws" }, ...sw),
+      h("span", { className: "lbl" }, "Répondre sur"), pills(p, k => { p = k; pickPf(k); rep.replaceChildren(ico(PLAT[k][1]), "Répondre sur " + PLAT[k][0]); }), rep,
+      h("div", { className: "arows" }, fav, arch, down, del, rpt));
+    return [h("header", { className: "top" }, backLink(), h("p", { className: "cap" }, "Message reçu"), h("span")),
+      h("div", { className: "dgrid" }, h("div", {}, stk, h("p", { className: "when" }, ago(m.at))), panel), nav()];
   },
   settings() {
     const u = cfg.user, open = h("input", { type: "checkbox", name: "open", checked: u.open });
     const mk = (name, ph, type = "text") => h("input", { name, placeholder: ph, type, required: type === "password", ariaLabel: ph, autocomplete: "off" });
-    const f = (label, fields, submit, cls = "pri") => h("form", { className: "card", onsubmit: act(e => submit(Object.fromEntries(new FormData(e.target)))) }, ...fields, h("button", { className: "pillbtn " + cls }, label));
+    const f = (title, fields, label, submit, cls = "pri") => h("form", { className: "card", onsubmit: act(e => submit(Object.fromEntries(new FormData(e.target)))) }, h("h3", {}, title), ...fields, h("button", { className: "pillbtn " + cls }, label));
     const prompt = mk("prompt", "Ta question"), words = mk("words", "Mots à bloquer, séparés par des virgules"); prompt.value = u.prompt; words.value = u.words;
     return [h("header", { className: "top" }, h("h1", { className: "pgt" }, "Réglages")),
-      h("div", { className: "card me" }, mascot("sm"), h("div", {}, h("b", {}, "@" + u.pseudo), h("small", {}, myUrl().replace(/^https?:\/\//, "")))),
-      f("Enregistrer", [h("b", {}, "Ma boîte"), prompt, words, h("label", { className: "row switch" }, h("span", {}, "Recevoir des messages", h("small", { className: "muted" }, "Désactive pour fermer ta boîte")), open, h("i", { className: "trk" }))], async d => { await save({ ...d, open: !!d.open }); toast("Enregistré"); }),
-      f("Changer le mot de passe", [h("b", {}, "Sécurité"), mk("old", "Ancien mot de passe", "password"), mk("password", "Nouveau mot de passe", "password")], async d => { await api("password", "POST", d); await go("/connexion"); }, "soft"),
-      card(h("b", {}, "Mon compte"), btn("Exporter mes données", async () => { const b = new Blob([JSON.stringify(await api("export"), null, 2)]); h("a", { href: URL.createObjectURL(b), download: "mes-donnees.json" }).click(); }, "pillbtn soft"),
-        btn("Me déconnecter", async () => { await api("logout", "POST"); await go("/"); }, "pillbtn soft"), h("div", { className: "links" }, link("Aide", "/aide", "u"), link("Confidentialité et règles", "/confidentialite", "u"))),
-      f("Supprimer mon compte", [h("b", {}, "Zone dangereuse"), h("p", {}, "Tous tes messages seront supprimés définitivement."), mk("password", "Mot de passe", "password")], async d => { await api("account", "DELETE", d); await go("/"); }, "soft danger"),
+      h("div", { className: "grid2" },
+        h("div", { className: "card me full" }, mascot("sm"), h("div", {}, h("b", {}, "@" + u.pseudo), h("small", {}, myUrl().replace(/^https?:\/\//, "")))),
+        f("Ma boîte", [prompt, words, h("label", { className: "row switch" }, h("span", {}, "Recevoir des messages", h("small", { className: "muted" }, "Désactive pour fermer ta boîte")), open, h("i", { className: "trk" }))], "Enregistrer", async d => { await save({ ...d, open: !!d.open }); toast("Enregistré"); }),
+        f("Sécurité", [mk("old", "Ancien mot de passe", "password"), mk("password", "Nouveau mot de passe", "password")], "Changer le mot de passe", async d => { await api("password", "POST", d); await go("/connexion"); }, "soft"),
+        card(h("h3", {}, "Mon compte"), btn("Exporter mes données", async () => { const b = new Blob([JSON.stringify(await api("export"), null, 2)]); h("a", { href: URL.createObjectURL(b), download: "mes-donnees.json" }).click(); }, "pillbtn soft"),
+          btn("Me déconnecter", async () => { await api("logout", "POST"); await go("/"); }, "pillbtn soft"), h("div", { className: "links" }, link("Aide", "/aide", "u"), link("Confidentialité et règles", "/confidentialite", "u"))),
+        f("Supprimer mon compte", [h("p", {}, "Tous tes messages seront supprimés définitivement."), mk("password", "Mot de passe", "password")], "Supprimer mon compte", async d => { await api("account", "DELETE", d); await go("/"); }, "soft danger")),
       nav()];
   },
   async profile(pseudo) {
@@ -255,9 +270,9 @@ const views = {
     const box = h("div", { className: "send" });
     const sent = () => box.replaceChildren(h("div", { className: "done" }, h("div", { className: "tick" }, ico(ICONS.check)), h("b", {}, "Message envoyé"), h("p", { className: "muted" }, "@" + p.pseudo + " ne saura pas que c’est toi."), btn("Envoyer un autre message", () => go(location.pathname), "pillbtn soft")));
     const sb = h("button", { className: "pillbtn pri" }); sb.append(ico(ICONS.send), "Envoyer");
-    const f = h("form", { className: "sf", onsubmit: act(async e => { await api("drop/" + p.pseudo, "POST", Object.fromEntries(new FormData(e.target))); sent(); }) }, h("b", { className: "q" }, p.prompt), text, n, sb, h("p", { className: "note" }, ico(ICONS.lock), "Anonyme, sans inscription"));
+    const f = h("form", { className: "sf", onsubmit: act(async e => { await api("drop/" + p.pseudo, "POST", Object.fromEntries(new FormData(e.target))); sent(); }) }, h("h1", { className: "q" }, p.prompt), text, n, sb, h("p", { className: "note" }, ico(ICONS.lock), "Anonyme, sans inscription"));
     box.append(h("div", { className: "phead" }, mascot("sm"), h("div", {}, h("b", {}, "@" + p.pseudo), h("span", {}, HEAD))), p.open ? f : h("p", { className: "pad muted" }, "Cette boîte est fermée."));
-    return [box, card(h("b", {}, "Et toi, tu veux des messages ?"), h("p", {}, "Crée ton lien en 30 secondes."), link("Créer mon propre lien", "/age", "pillbtn pri"))];
+    return [box, card(h("h3", {}, "Toi aussi, reçois des messages"), h("p", {}, "Crée ton lien en 30 secondes."), link("Créer mon lien", "/age", "pillbtn pri"))];
   },
   help() {
     const q = (a, b) => h("details", { className: "card" }, h("summary", {}, a), h("p", { className: "muted" }, b));
@@ -301,7 +316,7 @@ async function start() {
     const view = await V(), v = Array.isArray(view) ? view : [view];
     document.body.classList.toggle("app", authed);
     $("#nav").replaceChildren(...(cfg.user ? [] : [link("Connexion", "/connexion", "btn")]));
-    app.className = authed ? "appmain" + (s0 === "boite" && seg[1] ? " nonav" : "") : p.startsWith("/@") ? "narrow" : "page";
+    app.className = authed ? "appmain" : p.startsWith("/@") ? "narrow" : "page";
     app.replaceChildren(...v.filter(Boolean)); scrollTo(0, 0);
   } catch (e) { app.className = "page"; document.body.classList.remove("app"); app.replaceChildren(card(e.message, btn("Réessayer", start, "pillbtn pri"))); }
 }
