@@ -9,7 +9,7 @@ const SCHEMA = [
  "CREATE TABLE IF NOT EXISTS reports(id SERIAL PRIMARY KEY, uid INTEGER, text TEXT, sender TEXT, at INTEGER)",
  "CREATE TABLE IF NOT EXISTS rate(k TEXT PRIMARY KEY, n INTEGER, reset INTEGER)"
 ];
-const initDb = async () => { for (const q of SCHEMA) await sql.query(q); };
+const initDb = async () => { for (const q of [...SCHEMA, ...["fav", "arch", "seen"].map(c => `ALTER TABLE msgs ADD COLUMN IF NOT EXISTS ${c} INTEGER DEFAULT 0`)]) await sql.query(q); };
 const toPg = s => { let i = 0; return s.replace(/\?(\d*)/g, (_, n) => "$" + (n || ++i)); };
 const DB = {
   prepare: s => ({ bind: (...a) => {
@@ -54,7 +54,7 @@ async function api(req, env, path) {
   }
   const str = (v, min, max) => { v = typeof v === "string" ? v.trim() : ""; if (v.length < min || v.length > max) throw new Fail(`Il faut entre ${min} et ${max} caractères.`); return v; };
 
-  if (path === "config") return json({ siteKey: env.TURNSTILE_SITE_KEY, human, user: user && { pseudo: user.pseudo, prompt: user.prompt, open: !!user.open, words: user.words } });
+  if (path === "config") { const unread = user ? +(await q("SELECT COUNT(*) n FROM msgs WHERE uid=? AND seen=0 AND arch=0", user.id).first()).n : 0; return json({ siteKey: env.TURNSTILE_SITE_KEY, human, user: user && { pseudo: user.pseudo, prompt: user.prompt, open: !!user.open, words: user.words, unread } }); }
   if (path === "gate" && m === "POST") {
     await limit(env, "gate" + ip, 20, 600);
     const f = new FormData();
@@ -105,13 +105,14 @@ async function api(req, env, path) {
   if (!user) throw new Fail("Connecte-toi.", 401);
   const out = () => json({ ok: 1 }, 200, cookie("s", "", 0));
   if (path === "logout" && m === "POST") { await q("DELETE FROM sessions WHERE token=?", await sha(jar.s)).run(); return out(); }
-  if (path === "inbox") return json((await q("SELECT id,text,at FROM msgs WHERE uid=? ORDER BY id DESC LIMIT 200", user.id).all()).results);
+  if (path === "inbox") return json((await q("SELECT id,text,at,fav,arch,seen FROM msgs WHERE uid=? ORDER BY id DESC LIMIT 200", user.id).all()).results);
   if (kind === "msg") {
     const msg = await q("SELECT * FROM msgs WHERE id=? AND uid=?", arg, user.id).first();
     if (!msg) throw new Fail("Message introuvable", 404);
     if (m === "POST" && action === "report") {
       await env.DB.batch([q("INSERT INTO reports(uid,text,sender,at) VALUES(?,?,?,?)", user.id, msg.text, msg.sender, now()), q("INSERT INTO blocks VALUES(?,?) ON CONFLICT DO NOTHING", user.id, msg.sender), q("DELETE FROM msgs WHERE id=?", msg.id)]);
     } else if (m === "DELETE") await q("DELETE FROM msgs WHERE id=?", msg.id).run();
+    else if (m === "POST" && ["fav", "arch", "seen"].includes(action)) await q(`UPDATE msgs SET ${action}=${action === "seen" ? 1 : "1-COALESCE(" + action + ",0)"} WHERE id=?`, msg.id).run();
     return json({ ok: 1 });
   }
   if (path === "settings" && m === "POST") {
