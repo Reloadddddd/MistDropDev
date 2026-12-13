@@ -178,6 +178,9 @@ END $$`,
 }
 
 const IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/;
+async function ensureProfiles() {
+  await sql.query("CREATE TABLE IF NOT EXISTS profiles(uid INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, name TEXT, status TEXT, activity TEXT, bio TEXT, avatar TEXT)");
+}
 async function profiles(path, method, body, user, ip) {
   const txt = (v, max) => typeof v === "string" ? v.trim().slice(0, max) : "";
   const img = v => typeof v === "string" && v.length < 190000 && IMG.test(v) ? v : "";
@@ -189,14 +192,18 @@ async function profiles(path, method, body, user, ip) {
       await query("INSERT INTO reports(uid,text,sender,at) VALUES($1,$2,$3,$4)", u.id, "[profil] @" + u.pseudo, ip, now()).run();
       return json({ ok: 1 });
     }
-    const p = await query("SELECT name,status,activity,bio,avatar FROM profiles WHERE uid=$1", u.id).one();
-    const items = await query("SELECT id,title,text,link,image FROM portfolio WHERE uid=$1 ORDER BY id DESC", u.id).all();
-    return json({ pseudo: u.pseudo, name: "", activity: "", bio: "", avatar: "", ...p, status: p?.status || "online", items });
+    let p = null;
+    try { p = await query("SELECT name,status,activity,bio,avatar FROM profiles WHERE uid=$1", u.id).one(); }
+    catch { await ensureProfiles(); }
+    const ST = ["online", "idle", "dnd", "invisible"];
+    return json({ pseudo: u.pseudo, name: p?.name || "", activity: p?.activity || "", bio: p?.bio || "", avatar: p?.avatar || "", status: ST.includes(p?.status) ? p.status : "online", items: [] });
   }
   if (!user) throw new Fail("Connecte-toi.", 401);
   if (path === "profile" && method === "POST") {
     const status = ["online", "idle", "dnd", "invisible"].includes(body.status) ? body.status : "online";
-    await query("INSERT INTO profiles(uid,name,status,activity,bio,avatar) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(uid) DO UPDATE SET name=$2, status=$3, activity=$4, bio=$5, avatar=$6", user.id, txt(body.name, 30), status, txt(body.activity, 60), txt(body.bio, 190), img(body.avatar)).run();
+    if (typeof body.avatar === "string" && body.avatar && !img(body.avatar)) throw new Fail("Photo trop lourde ou format non pris en charge.");
+    const save = () => query("INSERT INTO profiles(uid,name,status,activity,bio,avatar) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(uid) DO UPDATE SET name=$2, status=$3, activity=$4, bio=$5, avatar=$6", user.id, txt(body.name, 30), status, txt(body.activity, 60), txt(body.bio, 190), img(body.avatar)).run();
+    try { await save(); } catch { await ensureProfiles(); await save(); }
   } else if (path === "portfolio" && method === "POST") {
     const title = txt(body.title, 50), link = txt(body.link, 200);
     if (!title) throw new Fail("Ajoute un titre.");

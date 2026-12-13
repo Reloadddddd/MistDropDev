@@ -500,3 +500,90 @@ body.updating{pointer-events:none}
 .searchrow{display:flex;gap:10px}.searchrow .fi{flex:1}.searchrow .pillbtn{min-height:50px;padding:0 22px}
 .blk>.card{margin-top:0}
 main>.pillbtn.pri{width:100%}
+.blk{gap:14px}.blk>.gt{margin-bottom:0}
+
+/* ───────── respiration : espacements généreux et réguliers ───────── */
+:root{--gap:32px;--gap-s:16px;--pad-x:24px}
+body{padding:0 var(--pad-x)}
+body>header{min-height:78px;padding:calc(env(safe-area-inset-top) + 18px) 0 14px}
+#nav{gap:14px}
+.ib{width:48px;height:48px}
+main{gap:var(--gap)}
+main.appmain{padding:14px 0 calc(176px + env(safe-area-inset-bottom))}
+.blk{gap:var(--gap-s)}
+.gt{margin:0 8px;padding-top:4px}
+.top{padding-top:8px;gap:16px}.tt{display:flex;flex-direction:column;gap:6px}
+.pgt{line-height:1.15}
+.tt .cap,.tt .muted{line-height:1.5}
+/* listes : lignes hautes, texte aéré */
+.srow{min-height:76px;padding:16px 20px;gap:18px}
+.si{width:46px;height:46px;border-radius:16px}
+.sl{gap:4px;line-height:1.35}
+.sl small{line-height:1.45}
+.sv{max-width:42%}
+.faq summary{min-height:72px;padding:16px 20px;gap:18px}.faq>p{padding:0 20px 20px;line-height:1.6}
+/* cartes */
+.card{padding:26px;display:flex;flex-direction:column;gap:18px}
+.card.centered{gap:16px}
+.linkcard{gap:20px}
+.hcard{padding:28px 26px 24px;gap:10px}
+.spark{margin-top:14px;gap:10px}
+.tile{padding:22px;gap:10px;border-radius:26px}.tile .si{margin-bottom:10px}
+.duo{gap:16px}
+.lc-nets{gap:12px;flex-wrap:wrap}.lc-nets .netb{width:42px;height:42px}
+.lc-url{padding:18px}
+.promo{gap:20px}.promo>div{gap:10px}.promo p{line-height:1.55}
+.rowcard{gap:18px}
+/* messages récents et boîte */
+.rhead{gap:16px}.rtabs{padding:5px;gap:6px}.rtabs button{padding:11px}
+.rrow{padding:16px 20px;gap:16px;min-height:80px}.rrow small{margin-top:2px}
+.pav,.av{width:48px;height:48px}
+.grp{margin:10px 8px 4px}
+.search{height:56px;padding:0 20px;gap:14px}
+.chips,.tabs,.s2-tabs{gap:12px;padding-bottom:2px}
+.chip,.tabs button,.s2-tabs button{padding:12px 20px}
+/* réglages */
+.themes{gap:14px}.th{padding:10px 10px 16px;gap:12px;border-radius:24px}
+.sgroup{border-radius:26px}
+.spanel{padding:6px 20px 24px;gap:16px}
+/* classement */
+.rkrow{padding:16px 20px;gap:16px;min-height:76px}
+.rkpos{width:32px}
+/* profil */
+.phero{padding:34px 26px;gap:12px}
+.fld{gap:10px}.fld+.fld{margin-top:22px}
+.photorow{gap:14px}.stseg{gap:14px}
+.stseg button{min-height:58px;padding:0 18px}
+.searchrow{gap:14px}
+/* envoi de message, formulaires */
+.send{gap:26px}.sf{gap:18px}.fs{gap:20px}.opts{gap:16px}
+.inner{gap:28px}
+.pill{height:62px}
+.bot{gap:14px;padding-top:18px}
+/* feuilles et fenêtres */
+.sh-head{padding:26px 26px 10px}
+.sh-body{padding:14px 26px 30px;gap:24px}
+.sh-foot{padding:16px 26px 24px;gap:14px}
+.linkbox,.guide{padding:22px;gap:16px}
+.sgrid{gap:22px 10px}.acts{gap:14px}
+/* boutons un peu plus hauts, icônes et texte à distance */
+.pillbtn{min-height:58px;gap:12px}
+.btn{min-height:46px}
+/* barre du bas : plus large et plus d'air entre les onglets */
+.dock{bottom:calc(env(safe-area-inset-bottom) + 18px);gap:14px}
+.dtabs{padding:8px;gap:6px}
+.ni{height:52px;min-width:52px;padding:0 16px}
+.ni.on .nl{margin-left:10px}
+.fab{width:64px;height:64px}
+.pm-card{bottom:calc(env(safe-area-inset-bottom) + 18px + 64px + 16px);padding:22px}
+.pm-grid{gap:20px 10px}
+#toast{bottom:calc(env(safe-area-inset-bottom) + 120px)}
+/* pied de page */
+body>footer{padding:34px 0 44px;line-height:2.1}
+@media(max-width:360px){:root{--pad-x:18px;--gap:26px}.card{padding:20px}.srow{padding:14px 16px}}
+@media(min-width:900px){body.app{padding-left:268px}.dock{padding:28px 18px}main.appmain{padding-bottom:64px}}
+.card.rowcard,.card.promo{flex-direction:row;align-items:center}
+.card.promo>.ico{flex:none}
+.lc-nets{flex-wrap:nowrap;justify-content:space-between;gap:8px}.lc-nets>span{margin-right:0}.lc-nets .netb{width:40px;height:40px}
+.card.linkcard{padding:24px}
+.sv{max-width:34%}.srow .sl{flex:1 1 auto;min-width:96px}

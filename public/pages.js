@@ -8,7 +8,7 @@ const resize = (file, max, q) => new Promise((ok, ko) => {
   img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = img.width * k; c.height = img.height * k; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); ok(c.toDataURL("image/jpeg", q)); };
   img.onerror = () => ko(new Error("Image illisible")); img.src = URL.createObjectURL(file);
 });
-const profileHead = p => h("section", { className: "card phero" }, avatar(p, "xl"), h("h2", {}, p.name || "@" + p.pseudo), h("small", {}, "@" + p.pseudo + " · " + STATUS[p.status]), p.activity ? h("span", { className: "chip" }, p.activity) : null, p.bio ? h("p", {}, p.bio) : null);
+const profileHead = p => (p = { ...p, name: p.name || "", activity: p.activity || "", bio: p.bio || "", avatar: p.avatar || "", status: STATUS[p.status] ? p.status : "online" }, h("section", { className: "card phero" }, avatar(p, "xl"), h("h2", {}, p.name || "@" + p.pseudo), h("small", {}, "@" + p.pseudo + " · " + STATUS[p.status]), p.activity ? h("span", { className: "chip" }, p.activity) : null, p.bio ? h("p", {}, p.bio) : null));
 
 const PAGES = {
   top(shell, page) {
@@ -51,20 +51,20 @@ const PAGES = {
 
     // aperçu en direct
     const prev = h("section", { className: "card phero pprev" });
-    const paint = () => prev.replaceChildren(
+    const paint = () => prev.replaceChildren(...[
       avatar({ avatar: pic, name: name.el.value.trim(), pseudo: p.pseudo, status: st }, "xl"),
       h("h2", {}, name.el.value.trim() || "@" + p.pseudo), h("small", {}, "@" + p.pseudo + " · " + STATUS[st]),
       activity.el.value.trim() ? h("span", { className: "chip" }, activity.el.value.trim()) : null,
-      bio.el.value.trim() ? h("p", {}, bio.el.value.trim()) : null);
+      bio.el.value.trim() ? h("p", {}, bio.el.value.trim()) : null].filter(Boolean));
 
     // photo
     const fileIn = h("input", { type: "file", accept: "image/*", className: "visually-hidden", id: "f-photo", onchange: act(async e => {
       const f = e.target.files[0]; if (!f) return;
       pic = await resize(f, 192, .82); e.target.value = ""; paint(); photoRow(); toast("Photo prête, pense à enregistrer");
     }) });
-    const photoRow = () => photo.replaceChildren(
+    const photoRow = () => photo.replaceChildren(...[
       h("label", { className: "pillbtn tonal", htmlFor: "f-photo" }, ico(CAM), pic ? "Changer la photo" : "Ajouter une photo"),
-      pic ? btn("Retirer", () => { pic = ""; paint(); photoRow(); }, "pillbtn ghostred") : null);
+      pic ? btn("Retirer", () => { pic = ""; paint(); photoRow(); }, "pillbtn ghostred") : null].filter(Boolean));
     const photo = h("div", { className: "photorow" });
     photoRow();
 
