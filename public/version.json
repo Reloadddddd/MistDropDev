@@ -1,10 +1,42 @@
 {
-  "v": "2026.12.13-19",
+  "v": "2026.12.13-20",
   "releases": [
-    { "v": "2026.12.13-19", "notes": ["Amis et groupes jusqu’à 200 membres", "Photo et logo depuis la galerie", "Messagerie plus fluide"] },
-    { "v": "2026.12.13-18", "notes": ["Messages chiffrés et sécurité renforcée"] },
-    { "v": "2026.12.13-17", "notes": ["Messagerie et Profil dans la barre du bas", "Profil personnalisable : photo, pseudo, nom et bio"] },
-    { "v": "2026.12.13-16", "notes": ["Classement hebdomadaire, mensuel et général", "Messagerie privée entre membres"] },
+    {
+      "v": "2026.12.13-20",
+      "notes": [
+        "Nouvelle interface : 4 onglets en bas, accueil et boîte repensés",
+        "Messagerie, amis et groupes retirés : MistDrop se concentre sur les messages anonymes",
+        "Classement, profil et story personnalisée conservés"
+      ]
+    },
+    {
+      "v": "2026.12.13-19",
+      "notes": [
+        "Amis et groupes jusqu’à 200 membres",
+        "Photo et logo depuis la galerie",
+        "Messagerie plus fluide"
+      ]
+    },
+    {
+      "v": "2026.12.13-18",
+      "notes": [
+        "Messages chiffrés et sécurité renforcée"
+      ]
+    },
+    {
+      "v": "2026.12.13-17",
+      "notes": [
+        "Messagerie et Profil dans la barre du bas",
+        "Profil personnalisable : photo, pseudo, nom et bio"
+      ]
+    },
+    {
+      "v": "2026.12.13-16",
+      "notes": [
+        "Classement hebdomadaire, mensuel et général",
+        "Messagerie privée entre membres"
+      ]
+    },
     {
       "v": "2026.12.13-15",
       "notes": [

@@ -1,6 +1,5 @@
 import { neon } from "@neondatabase/serverless";
 import { social } from "../lib/social.js";
-import { groups } from "../lib/groups.js";
 import { seal, open, openRows, sealOld } from "../lib/crypt.js";
 
 /* ───────── constantes ───────── */
@@ -77,7 +76,7 @@ async function api(req, env, path) {
   let body = {};
   if (method !== "GET") {
     const raw = await req.text();
-    if (raw.length > (/^(profile|groups|group\/\d+\/(edit|add))$/.test(path) ? 60000 : 4000)) throw new Fail("Requête trop grande", 413);
+    if (raw.length > (/^profile$/.test(path) ? 60000 : 4000)) throw new Fail("Requête trop grande", 413);
     try { body = JSON.parse(raw || "{}"); } catch { throw new Fail("Format invalide"); }
   }
   const str = (v, min, max) => {
@@ -92,7 +91,7 @@ async function api(req, env, path) {
     const unread = stat ? +stat.unread : 0, total = stat ? Math.max(+user.received || 0, +stat.kept) : 0;
     return json({
       siteKey: env.TURNSTILE_SITE_KEY, human,
-      user: user && { pseudo: user.pseudo, name: user.name || "", bio: user.bio || "", avatar: user.avatar || "", open: !!user.open, words: user.words, unread, total, prompt: user.prompt || "", presets: presetsOf(user.presets), ranked: !!user.ranked, dm: !!user.dm, dmUnread: (await query("SELECT ((SELECT COUNT(*) FROM dms WHERE b=$1 AND seen=0) + (SELECT COUNT(*) FROM friends WHERE b=$1 AND ok=0) + (SELECT COUNT(*) FROM gm m JOIN gmsgs x ON x.gid=m.gid AND x.id>m.seen AND x.uid<>$1 AND x.at>=m.joined WHERE m.uid=$1))::int n", user.id).one()).n },
+      user: user && { pseudo: user.pseudo, name: user.name || "", bio: user.bio || "", avatar: user.avatar || "", open: !!user.open, words: user.words, unread, total, prompt: user.prompt || "", presets: presetsOf(user.presets), ranked: !!user.ranked },
     });
   }
   if (path === "gate" && method === "POST") {
@@ -159,8 +158,6 @@ async function api(req, env, path) {
   if (path === "logout" && method === "POST") { await query("DELETE FROM sessions WHERE token=$1", await sha(jar.s)).run(); return logout(); }
   const extra = await social({ path, method, body, user, query, limit, json, Fail, now, BANNED, pbkdf });
   if (extra) return extra;
-  const social2 = await groups({ path, method, body, user, query, limit, json, Fail, now, BANNED });
-  if (social2) return social2;
   if (path === "inbox") return json(await openRows(await query("SELECT id,text,at,fav,arch,seen FROM msgs WHERE uid=$1 ORDER BY id DESC LIMIT 200", user.id).all(), () => "msg:" + user.id));
 
   if (kind === "msg") {
@@ -211,13 +208,11 @@ async function api(req, env, path) {
     }
     return json({ ok: 1 });
   }
-  if (path === "export") return json({ groupes: (await openRows(await query("SELECT gid,uid,text,at FROM gmsgs WHERE uid=$1", user.id).all(), r => `g:${r.gid}:${r.uid}`)).map(({ gid, text, at }) => ({ gid, text, at })), sent: (await openRows(await query("SELECT a,b,text,at FROM dms WHERE a=$1", user.id).all(), r => `dm:${r.a}:${r.b}`)).map(({ text, at }) => ({ text, at })), styles: await stylesOf(user.id), pseudo: user.pseudo, name: user.name, bio: user.bio, avatar: user.avatar, messages: await openRows(await query("SELECT text,at FROM msgs WHERE uid=$1", user.id).all(), () => "msg:" + user.id) });
+  if (path === "export") return json({ styles: await stylesOf(user.id), pseudo: user.pseudo, name: user.name, bio: user.bio, avatar: user.avatar, messages: await openRows(await query("SELECT text,at FROM msgs WHERE uid=$1", user.id).all(), () => "msg:" + user.id) });
   if (path === "account" && method === "DELETE") {
     await limit("del" + user.id, 5, 900);
     if (await pbkdf(str(body.password, 10, 128), user.salt) !== user.hash) throw new Fail("Mot de passe incorrect.");
-    await query("UPDATE grps SET owner=(SELECT uid FROM gm WHERE gid=grps.id AND uid<>$1 ORDER BY admin DESC, joined LIMIT 1) WHERE owner=$1", user.id).run();
-    await query("DELETE FROM grps WHERE owner IS NULL").run();
-    await batch([...["msgs", "blocks", "reports", "sessions", "styles", "rcv", "old_pseudos"].map(t => query(`DELETE FROM ${t} WHERE uid=$1`, user.id)), query("DELETE FROM dms WHERE a=$1 OR b=$1", user.id), query("DELETE FROM dm_blocks WHERE uid=$1 OR peer=$1", user.id), query("DELETE FROM users WHERE id=$1", user.id)]);
+    await batch([...["msgs", "blocks", "reports", "sessions", "styles", "rcv", "old_pseudos"].map(t => query(`DELETE FROM ${t} WHERE uid=$1`, user.id)), query("DELETE FROM users WHERE id=$1", user.id)]);
     return logout();
   }
   throw new Fail("Introuvable", 404);
@@ -237,8 +232,6 @@ async function handle(req) {
         query("DELETE FROM sessions WHERE exp<$1", t),
         query("DELETE FROM rate WHERE reset<$1", t),
         query("DELETE FROM msgs WHERE at<$1", t - 365 * DAY),
-        query("DELETE FROM dms WHERE at<$1", t - 365 * DAY),
-        query("DELETE FROM gmsgs WHERE at<$1", t - 365 * DAY),
       ]);
       return json({ ok: 1, chiffres: await sealOld(sql) });
     }
