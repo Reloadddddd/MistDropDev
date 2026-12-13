@@ -120,8 +120,8 @@ async function checkUpdate() {
     if (cur === d.v) { upd = null; $("#upd")?.remove(); if (sheetEl?.id === "sheet-upd") closeSheet(); return; }
     const i = rel.findIndex(x => x.v === cur), fresh = i === -1 ? rel.slice(0, 1) : rel.slice(0, i);
     const notes = fresh.flatMap(x => x.notes || []), same = upd?.v === d.v;
-    upd = { v: d.v, n: notes.length || 1, notes, force: !!d.force, dismissed: same && upd.dismissed };
-    showUpdate();
+    upd = { v: d.v, n: notes.length || 1, notes, force: !!d.force, dismissed: same && upd.dismissed, shown: same && upd.shown };
+    if (!same || !$("#upd") || (upd.force && !sheetEl)) showUpdate();
   } catch { /* hors ligne */ }
 }
 function showUpdate() {
@@ -134,21 +134,26 @@ function showUpdate() {
     btn("Mettre à jour", applyUpdate, "pillbtn pri"),
     upd.force ? null : h("button", { type: "button", className: "dlb-x", ariaLabel: "Plus tard", onclick: () => { upd.dismissed = true; b.remove(); } }, "×"));
   document.body.append(b);
-  if (upd.force) openUpdate();
+  if (!sheetEl && (!upd.shown || upd.force)) { upd.shown = true; openUpdate(); }        // la fenêtre s'ouvre toute seule dès qu'une version est détectée
 }
 function openUpdate() {
   if (!upd) return;
   sheet("upd", "Mise à jour", [
-    h("div", { className: "updhero" }, h("span", { className: "updico" }, ico(ICONS.refresh)), h("b", {}, plural(upd.n, "nouveauté", "nouveautés")),
+    h("div", { className: "updhero" },
+      h("span", { className: "updico" }, ico(ICONS.refresh)),
+      h("b", {}, "Nouvelle version disponible"),
+      h("span", { className: "updchip" }, plural(upd.n, "nouveauté", "nouveautés")),
       h("p", { className: "muted" }, "L’app se relance et tu reprends exactement là où tu en étais.")),
-    upd.notes.length ? lst(...upd.notes.map(t => info(ICONS.star, t))) : null,
+    upd.notes.length ? lst(...upd.notes.map(t => h("div", { className: "srow info tip done" }, h("span", { className: "tipk" }, ico(ICONS.check)), h("span", { className: "sl" }, t)))) : null
+  ], { closable: !upd.force, foot: [
     pbtn("Mettre à jour et relancer", applyUpdate, "pri", ICONS.refresh),
-    upd.force ? null : pbtn("Plus tard", () => { upd.dismissed = true; $("#upd")?.remove(); closeSheet(); }, "soft")
-  ], { closable: !upd.force });
+    upd.force ? null : pbtn("Plus tard", () => { upd.dismissed = false; closeSheet(); }, "soft")] });
 }
 async function applyUpdate() {
   saveState();                                                         // on garde la page, le défilement et les brouillons
   toast("Mise à jour…");
+  document.querySelectorAll("#upd button, .sheet button").forEach(b => { b.disabled = true; });
+  document.body.classList.add("updating");
   try { for (const k of await caches.keys()) await caches.delete(k); } catch { /* pas de cache */ }
   try { await Promise.all(["/app.js", "/style.css", "/boot.js", "/index.html"].map(u => fetch(u, { cache: "reload" }).catch(() => { }))); } catch { /* hors ligne */ }
   try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch { /* sans service worker */ }
@@ -158,7 +163,8 @@ async function applyUpdate() {
   location.replace(RESUME.test(location.pathname) ? "/" : location.href);   // relance : l'état sauvegardé est restauré
 }
 checkUpdate();
-setInterval(() => { if (!document.hidden) checkUpdate(); }, 300000);
+setInterval(() => { if (!document.hidden) checkUpdate(); }, 60000);   // une petite requête par minute, pas plus
+addEventListener("online", checkUpdate); addEventListener("focus", checkUpdate);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
 const qText = () => cfg?.user?.prompt || PROMPTS[0], qSuffix = () => "", qPrompt = fallback => fallback;
 const LEVELS = [[0, "Brume"], [1, "Petit fantôme"], [5, "Esprit"], [15, "Spectre"], [40, "Fantôme d’élite"], [100, "Légende"], [200, "Mythe"]];
@@ -436,14 +442,16 @@ function closeSheet(viaPop) {
   if (!sheetEl) return false;
   sheetEl.remove(); sheetEl = null; document.body.classList.remove("lock");
   if (!viaPop && history.state?.sheet) { sheetGuard = true; history.back(); }
+  if (upd && !upd.shown) setTimeout(showUpdate, 400);                   // une mise à jour attendait pendant qu'une autre fenêtre était ouverte
   return true;
 }
-function sheet(id, title, kids, { closable = true } = {}) {
+function sheet(id, title, kids, { closable = true, foot } = {}) {
   const fresh = !sheetEl; sheetEl?.remove();
   const back = h("div", { id: "sheet-" + id, className: "sheet-back", onclick: e => { if (e.target === back && closable) closeSheet(); } },
     h("div", { className: "sheet", role: "dialog", ariaModal: "true", ariaLabel: title },
       h("div", { className: "sh-head" }, h("b", {}, title), closable ? h("button", { type: "button", className: "ib", ariaLabel: "Fermer", onclick: () => closeSheet() }, ico(ICONS.x)) : null),
-      h("div", { className: "sh-body" }, ...kids.flat().filter(Boolean))));
+      h("div", { className: "sh-body" }, ...kids.flat().filter(Boolean)),
+      foot ? h("div", { className: "sh-foot" }, ...foot.filter(Boolean)) : null));
   back._closable = closable; sheetEl = back;
   document.body.append(back); document.body.classList.add("lock");
   if (fresh) history.pushState({ sheet: 1 }, "", location.href);
