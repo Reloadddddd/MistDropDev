@@ -701,7 +701,7 @@ const views = {
         h("div", { className: "bot" },
           h("button", { className: "white", onclick: () => go("/age") }, "Commencer"),
           link("J’ai déjà un compte", "/connexion", "ghost"),
-          !inApp && link("Télécharger l’app Android", "/telecharger", "dlbtn"),
+          !inApp && link("Installer l’application", "/telecharger", "dlbtn"),
           h("p", { className: "legal" }, "En continuant, tu acceptes nos ", link("conditions", "/confidentialite", "u"), " et notre ", link("politique de confidentialité", "/confidentialite", "u"), "."))));
   },
 
@@ -941,7 +941,7 @@ const views = {
         info(ICONS.tag, "Version", null, sv(store.get("ver") || "—")))),
       blk("Plus", lst(
         lrow(ICONS.heart, "Soutenir MistDrop", null, "/dons"),
-        !inApp && lrow(ICONS.down, "Télécharger l’app", null, "/telecharger"),
+        !inApp && lrow(ICONS.down, "Installer l’application", null, "/telecharger"),
         lrow(ICONS.help, "Aide", null, "/aide"),
         lrow(ICONS.shield, "Confidentialité et règles", null, "/confidentialite"),
         lrow(ICONS.user, "Crédits Créateur", null, "/credits"))),
@@ -969,38 +969,41 @@ const views = {
   perso() { return [head("Ma story", "Crée ta story avec les couleurs que tu veux"), studio()]; },
 
   async getapp() {
-    const apk = await apkOnce(), host = location.host;
+    const apk = await apkOnce();
     const mb = apk?.size ? (apk.size / 1048576).toFixed(1).replace(".", ",") + " Mo" : "";
-    const dl = apk
-      ? h("a", { href: "/mistdrop.apk", className: "pillbtn pri dlbig", download: "MistDrop.apk"}, ico(ICONS.down), "Télécharger l’APK", mb && h("small", {}, mb))
-      : h("p", { className: "muted" }, "L’APK n’est pas encore publié sur ce site.");
-    const install = pbtn("Installer depuis le navigateur", async () => {
-      if (!installEvt) throw new Error("Android : menu ⋮ puis « Installer l’application ». iPhone : Partager puis « Sur l’écran d’accueil ».");
+    const ua = navigator.userAgent;
+    const mine = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? "ios" : /Android/i.test(ua) ? "android" : "pc";
+    const step = (n, t, sub) => h("div", { className: "srow info" }, h("i", { className: "stepn" }, String(n)), h("span", { className: "sl" }, t, sub && h("small", {}, sub)));
+    const install = label => pbtn(label, async () => {
+      if (!installEvt) throw new Error("Ouvre le menu du navigateur, puis « Installer MistDrop ».");
       installEvt.prompt(); installEvt = null;
-    }, "soft", ICONS.share);
-    const step = (n, t) => h("div", { className: "srow info" }, h("i", { className: "stepn" }, String(n)), h("span", { className: "sl" }, t));
+    }, "pri dlbig", ICONS.down);
+    const PANES = {
+      android: () => [
+        apk ? h("a", { href: "/mistdrop.apk", className: "pillbtn pri dlbig", download: "MistDrop.apk" }, ico(ICONS.down), "Télécharger l’APK", mb && h("small", {}, mb))
+          : h("p", { className: "muted" }, "L’APK n’est pas encore publié sur ce site."),
+        blk("En 3 étapes", lst(step(1, "Télécharge le fichier"), step(2, "Ouvre-le", "Autorise « Installer des applis inconnues » si Android le demande"), step(3, "Connecte-toi et accepte les notifications"))),
+        apk?.sha && blk("Vérifier le fichier", h("div", { className: "card sha" }, h("span", { className: "lbl" }, "Somme SHA-256"), h("code", {}, apk.sha)))],
+      ios: () => [
+        h("p", { className: "dlwarn" }, "Sur iPhone, rien à télécharger. Le fichier APK ne fonctionne que sur Android."),
+        blk("Installer sur iPhone ou iPad", lst(step(1, "Ouvre ce site dans Safari", "Pas depuis Snapchat ou Instagram"), step(2, "Touche le bouton Partager", "Le carré avec une flèche vers le haut"), step(3, "Choisis « Sur l’écran d’accueil »"), step(4, "Ouvre MistDrop depuis la nouvelle icône", "Connecte-toi et active les notifications"))),
+        pbtn("Copier l’adresse du site", async () => { await copy(location.origin); toast("Adresse copiée, colle-la dans Safari"); }, "soft", ICONS.copy)],
+      pc: () => [
+        install("Installer sur cet ordinateur"),
+        blk("Avec Chrome ou Edge", lst(step(1, "Clique sur le bouton d’installation"), step(2, "Ouvre MistDrop et active les notifications")))],
+    };
+    const NAMES = { android: ["Android", "Application APK"], ios: ["iPhone / iPad", "Sans téléchargement"], pc: ["Ordinateur", "Windows, Mac"] };
+    const menu = h("div", { className: "dlmenu", role: "group", ariaLabel: "Choisis ton appareil" }), pane = h("div", { className: "dlpane" });
+    const show = k => {
+      menu.replaceChildren(...Object.entries(NAMES).map(([id, [name, sub]]) => h("button", { type: "button", className: "dlopt" + (id === k ? " on" : ""), ariaPressed: String(id === k), onclick: () => show(id) },
+        h("b", {}, name), h("small", {}, sub), id === mine ? h("em", {}, "Ton appareil") : null)));
+      pane.replaceChildren(...PANES[k]().filter(Boolean));
+    };
+    show(mine);
     return [
-      h("section", { className: "dlhero" }, mascot("big"), h("h1", { className: "pgt" }, "MistDrop pour Android"),
-        h("p", { className: "muted" }, "Plus rapide, avec notifications et partage direct en story."), dl,
-        apk && h("p", { className: "hint" }, "Gratuit · sans pub · aucun traceur")),
-      blk("Pourquoi l’app ?", lst(
-        info(ICONS.bell, "Notifications instantanées", "Dès que quelqu’un t’écrit"),
-        info(ICONS.mail, "Pastille sur l’icône", "Le nombre de messages non lus"),
-        info(ICONS.share, "Partage direct en story", "Snapchat, Instagram, TikTok…"),
-        info(ICONS.home, "Plein écran", "S’ouvre instantanément, sans navigateur"))),
-      blk("Installer en 3 étapes", lst(
-        step(1, "Touche « Télécharger l’APK » ci-dessus."),
-        step(2, "Ouvre le fichier téléchargé et autorise « Installer des applis inconnues » si Android le demande."),
-        step(3, "Ouvre MistDrop et connecte-toi : c’est prêt."))),
-      apk?.sha && blk("Vérifier le fichier", h("div", { className: "card sha" }, h("span", { className: "lbl" }, "Somme SHA-256"), h("code", {}, apk.sha))),
-      blk("Sans fichier", card(h("p", {}, "Ajoute MistDrop à l’écran d’accueil : même rendu plein écran, rien à télécharger."), install)),
-      blk("iPhone / iPad", card(h("p", {}, "Il n’y a pas d’application iOS : Apple demande 99 $ par an aux développeurs, et MistDrop reste 100 % gratuit, sans pub. Tu peux l’installer quand même, sans rien payer : Safari, bouton Partager, puis « Sur l’écran d’accueil »."))),
-      blk("Ce que fait l’app", lst(
-        info(ICONS.shield, "Aucune pub, aucun traceur", "Aucun outil d’analyse n’est ajouté"),
-        info(ICONS.lock, "Permissions minimales", "Internet et notifications seulement"),
-        info(ICONS.link, "Ouvre uniquement " + host, "En plein écran, rien d’autre"),
-        info(ICONS.check, "Rien de plus", "Ni contacts, ni photos, ni position, ni micro"),
-        lrow(ICONS.shield, "Confidentialité et règles", "Les données du service", "/confidentialite")))];
+      h("section", { className: "dlhero" }, mascot("big"), h("h1", { className: "pgt" }, "Installer MistDrop"), h("p", { className: "muted" }, "Choisis ton appareil.")),
+      menu, pane,
+      blk("", lst(lrow(ICONS.shield, "Confidentialité et règles", "Aucune pub, aucun traceur", "/confidentialite")))];
   },
 
   donate() {

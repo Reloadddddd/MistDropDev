@@ -1,6 +1,12 @@
 {
-  "v": "2026.12.13-28",
+  "v": "2026.12.13-29",
   "releases": [
+    {
+      "v": "2026.12.13-29",
+      "notes": [
+        "Page d’installation : choisis Android, iPhone ou ordinateur"
+      ]
+    },
     {
       "v": "2026.12.13-28",
       "notes": [
