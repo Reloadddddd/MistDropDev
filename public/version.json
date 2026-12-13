@@ -1,6 +1,10 @@
 {
-  "v": "2026.12.13-6",
+  "v": "2026.12.13-9",
   "releases": [
+    {
+      "v": "2026.12.13-9",
+      "notes": ["Nouvel onglet Personnalisé : couleurs libres, photo, polices et icônes", "Affichage revu pour PC", "Les emojis de l’app sont remplacés"]
+    },
     {
       "v": "2026.12.13-6",
       "notes": [

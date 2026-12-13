@@ -61,12 +61,15 @@ const ICONS = {
   facebook: '<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8.5a.5.5 0 0 1 .5-.5z"/>',
   text: '<path d="M5 6h14M5 12h14M5 18h9"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  palette: '<path d="M12 3a9 9 0 0 0 0 18c1.5 0 2-1 1.5-2s0-2.5 1.5-2.5h3a3 3 0 0 0 3-3C21 7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="16" cy="9" r="1"/>',
+  flame: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 3-5 0 2 1 3 2 3 1-3 0-6 1-9z"/>',
+  dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01M12 12h.01"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
 };
 
 /* ───────── questions du moment (le truc unique de MistDrop) ───────── */
-const PROMPTS = ["Écris-moi de façon anonyme", "Dis-moi un secret 🤫", "Ce que tu n’as jamais osé me dire…", "Ton avis sincère sur moi ?", "Pose-moi une question gênante 😈",
-  "Un compliment anonyme ?", "Ta première impression de moi ?", "Une confession pour moi ?", "Qui est mon crush selon toi ? 👀", "Un défi à me lancer ?", "Mon pire défaut selon toi ?", "Notre meilleur souvenir ?"];
+const PROMPTS = ["Écris-moi de façon anonyme", "Dis-moi un secret", "Ce que tu n’as jamais osé me dire…", "Ton avis sincère sur moi ?", "Pose-moi une question gênante",
+  "Un compliment anonyme ?", "Ta première impression de moi ?", "Une confession pour moi ?", "Qui est mon crush selon toi ?", "Un défi à me lancer ?", "Mon pire défaut selon toi ?", "Notre meilleur souvenir ?"];
 
 /* ───────── sons ───────── */
 const sfx = (() => {
@@ -99,7 +102,7 @@ const store = {
 
 /* ───────── reprise de session : tout est gardé en local, on repart d'où on s'était arrêté ───────── */
 try { Object.assign(ob, JSON.parse(store.get("ob") || "{}")); } catch { /* brouillon illisible */ }
-const RESUME = /^\/(jouer|boite|reglages)(\/|$)/;
+const RESUME = /^\/(jouer|boite|reglages|perso)(\/|$)/;
 let restoreY = null, launched = false;
 const saveState = () => {
   try { if (cfg?.user && RESUME.test(location.pathname)) store.set("st", JSON.stringify({ p: location.pathname, y: Math.round(scrollY), t: tab, r: range, at: Date.now() })); } catch { /* stockage bloqué */ }
@@ -175,7 +178,7 @@ function touchStreak() {
   const n = last === new Date(Date.now() - 864e5).toDateString() ? (+store.get("sn") || 0) + 1 : 1;
   store.set("sd", d); store.set("sn", n);
   try { const hs = JSON.parse(store.get("hist") || "[]"); hs.push(d); store.set("hist", JSON.stringify(hs.slice(-30))); } catch { /* historique illisible */ }
-  if ([3, 7, 14, 30, 100].includes(n)) setTimeout(() => toast("🔥 " + n + " jours d’affilée, bravo !"), 800);
+  if ([3, 7, 14, 30, 100].includes(n)) setTimeout(() => toast(" " + n + " jours d’affilée, bravo !"), 800);
   return n;
 }
 /* Alerte en direct : son, bulle, notification système, pastille sur l'icône */
@@ -183,9 +186,9 @@ let lastUnread = null, liveT;
 function noteUnread(c) {
   const n = c.user ? c.user.unread : 0;
   if (c.user && lastUnread !== null && n > lastUnread) {
-    sfx.notif(); toast("👻 Nouveau message anonyme !");
+    sfx.notif(); toast(" Nouveau message anonyme !");
     if (!native && localStorage.getItem("alerts") !== "0" && "Notification" in window && Notification.permission === "granted" && document.hidden)
-      navigator.serviceWorker?.ready.then(r => r.showNotification("MistDrop", { body: n > 1 ? n + " messages non lus" : "Tu as un nouveau message anonyme 👻", icon: "/icon-192.png", badge: "/icon-192.png", tag: "msg", renotify: true, data: "/boite" }));
+      navigator.serviceWorker?.ready.then(r => r.showNotification("MistDrop", { body: n > 1 ? n + " messages non lus" : "Tu as un nouveau message anonyme", icon: "/icon-192.png", badge: "/icon-192.png", tag: "msg", renotify: true, data: "/boite" }));
   }
   const grew = lastUnread !== null && n > lastUnread; lastUnread = c.user ? n : null;
   if (n) navigator.setAppBadge?.(n); else navigator.clearAppBadge?.();
@@ -222,7 +225,7 @@ const backLink = () => { const a = link("", "/boite", "ib"); a.ariaLabel = "Reto
 
 function toast(text) {
   $("#toast")?.remove();
-  const e = h("div", { id: "toast", role: "alert" }, text);
+  const e = h("div", { id: "toast", role: "alert" }, ico(ICONS.bell), text);
   document.body.append(e);
   setTimeout(() => { e.classList.add("out"); setTimeout(() => e.remove(), 300); }, 4200);
 }
@@ -279,11 +282,12 @@ const enc = encodeURIComponent;
 const SHARE_DEF = { fmt: "story", sty: "night", link: "1", mlink: "1", mode: "img" };
 const shareOpt = k => store.get("s_" + k) ?? SHARE_DEF[k];
 const setOpt = (k, v) => store.set("s_" + k, v);
-const MESSAGES = ["Écris-moi anonymement 👻", "Dis-moi ce que tu penses vraiment 👀", "Pose-moi une question, je ne saurai pas qui c’est", "Un secret ? Une confession ? Je t’écoute 🤫"];
+const MESSAGES = ["Écris-moi anonymement", "Dis-moi ce que tu penses vraiment", "Pose-moi une question, je ne saurai pas qui c’est", "Un secret ? Une confession ? Je t’écoute"];
 const shareMsg = () => store.get("s_msg") || MESSAGES[0];
 const msgText = (withLink = true, m = shareMsg()) => m + (withLink ? "\n" + myUrl() : "");
 const IMG_FORMATS = { story: { name: "Story 9:16", w: 1080, h: 1920 }, square: { name: "Carré 1:1", w: 1080, h: 1080 } };
 const IMG_THEMES = {
+  custom: { name: "Perso", bg: ["#000"], pill: "rgba(0,0,0,.3)", ink: "#fff", foot: "#fff" },
   night: { name: "Sombre", bg: ["#0d0c12"], pill: "#1c1a25", ink: "#f1eff7", foot: "#8b8898" },
   light: { name: "Clair", bg: ["#f3f3f7"], pill: "#ffffff", ink: "#15151b", foot: "#6c6a78" },
   aurora: { name: "Aurore", bg: ["#2a1752", "#7c3aed", "#ff7a3d"], pill: "rgba(255,255,255,.2)", ink: "#ffffff", foot: "rgba(255,255,255,.85)" },
@@ -331,18 +335,23 @@ async function storyBlob({ head, body, color, url, fmt = shareOpt("fmt"), sty = 
   const L = sq ? { x: 110, y: 100, w: 860, h: 600, band: 160, pill: 770, logo: 930, name: 1038, k: .85, ls: 72 }
     : { x: 80, y: 520, w: 920, h: 760, band: 210, pill: 1400, logo: 1640, name: 1820, k: 1, ls: 120 };
   const SANS = 'Inter, system-ui, sans-serif';
+  const P = sty === "custom" ? custom() : null, mine = P && head === HEAD, rad = P ? P.radius : 56;
+  const FONT = P ? (FONTS[P.font] || FONTS.sans)[1] : SANS;
+  if (P && !sq) L.y += P.y;
+  if (mine) { color = P.band; head = P.title.trim() || head; }
   const c = h("canvas", { width: W, height: HH }), x = c.getContext("2d");
-  paintBg(x, W, HH, T, color);
+  if (P) await paintCustom(x, W, HH, P); else paintBg(x, W, HH, T, color);
 
   x.save(); x.shadowColor = "rgba(0,0,0,.28)"; x.shadowBlur = 70; x.shadowOffsetY = 24;
-  x.fillStyle = "#fbfaff"; x.beginPath(); x.roundRect(L.x, L.y, L.w, L.h, 56); x.fill(); x.restore();
-  x.save(); x.beginPath(); x.roundRect(L.x, L.y, L.w, L.h, 56); x.clip(); x.fillStyle = color; x.fillRect(L.x, L.y, L.w, L.band); x.restore();
+  x.globalAlpha = P ? P.alpha / 100 : 1; x.fillStyle = P ? P.card : "#fbfaff"; x.beginPath(); x.roundRect(L.x, L.y, L.w, L.h, rad); x.fill(); x.restore();
+  x.save(); x.beginPath(); x.roundRect(L.x, L.y, L.w, L.h, rad); x.clip(); x.fillStyle = color; x.fillRect(L.x, L.y, L.w, L.band); x.restore();
 
-  x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#1a1626";
+  x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = P ? P.headInk : "#1a1626";
   x.font = "500 " + Math.round(44 * L.k) + "px " + SANS; x.fillText(head, W / 2, L.y + L.band / 2, L.w - 120);
+  x.fillStyle = P ? P.ink : "#1a1626";
 
-  const size = Math.round((body.length > 90 ? 52 : body.length > 45 ? 64 : 80) * L.k);
-  x.font = `700 ${size}px ${SANS}`;
+  const size = Math.round((body.length > 90 ? 52 : body.length > 45 ? 64 : 80) * L.k * (P ? P.size / 100 : 1));
+  x.font = `700 ${size}px ${FONT}`;
   const lines = []; let line = "";
   for (const w of body.split(/\s+/)) {
     const n = line ? line + " " + w : w;
@@ -356,11 +365,78 @@ async function storyBlob({ head, body, color, url, fmt = shareOpt("fmt"), sty = 
   if (link) {
     x.fillStyle = T.pill; x.beginPath(); x.roundRect((W - 800) / 2, L.pill, 800, 112, 56); x.fill();
     if (sty === "light") { x.strokeStyle = "rgba(0,0,0,.1)"; x.lineWidth = 2; x.stroke(); }
-    x.fillStyle = T.ink; x.font = "500 40px " + SANS; x.fillText(url, W / 2, L.pill + 57, 740);
+    x.fillStyle = P ? P.foot : T.ink; x.font = "500 40px " + SANS; x.fillText(url, W / 2, L.pill + 57, 740);
   }
-  if (logo) { x.save(); x.beginPath(); x.roundRect((W - L.ls) / 2, L.logo, L.ls, L.ls, L.ls * .27); x.clip(); x.drawImage(logo, (W - L.ls) / 2, L.logo, L.ls, L.ls); x.restore(); }
-  x.fillStyle = T.foot; x.font = "500 " + (sq ? 34 : 38) + "px " + SANS; x.fillText("MistDrop", W / 2, L.name);
+  if (logo && (!P || P.logo)) { x.save(); x.beginPath(); x.roundRect((W - L.ls) / 2, L.logo, L.ls, L.ls, L.ls * .27); x.clip(); x.drawImage(logo, (W - L.ls) / 2, L.logo, L.ls, L.ls); x.restore(); }
+  x.fillStyle = P ? P.foot : T.foot; x.font = "500 " + (sq ? 34 : 38) + "px " + SANS; x.fillText("MistDrop", W / 2, L.name);
   return new Promise(r => c.toBlob(r, "image/png"));
+}
+
+/* ───────── Personnalisé : studio de story ───────── */
+const CUSTOM_DEF = { bg1: "#2a1752", bg2: "#ff7a3d", angle: 160, pattern: "none", card: "#fbfaff", band: "#d8c9ff", headInk: "#1a1626", ink: "#1a1626", foot: "#ffffff", title: "", font: "sans", size: 100, radius: 56, alpha: 100, y: 0, logo: true, deco: "", decoColor: "#ffffff" };
+const FONTS = { sans: ["Moderne", "Inter, system-ui, sans-serif"], serif: ["Élégante", "Georgia, serif"], fun: ["Fun", "'Comic Sans MS', 'Chalkboard SE', cursive"], mono: ["Machine", "'Courier New', monospace"], bold: ["Impact", "Impact, 'Arial Black', sans-serif"] };
+const custom = () => { try { return { ...CUSTOM_DEF, ...JSON.parse(store.get("custom") || "{}") }; } catch { return { ...CUSTOM_DEF }; } };
+const loadImg = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+let photo = store.get("photo") || "";
+
+async function paintCustom(x, W, H, P) {
+  const a = P.angle * Math.PI / 180, dx = Math.sin(a) * W / 2, dy = -Math.cos(a) * H / 2;
+  const g = x.createLinearGradient(W / 2 - dx, H / 2 - dy, W / 2 + dx, H / 2 + dy); g.addColorStop(0, P.bg1); g.addColorStop(1, P.bg2);
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const img = photo && await loadImg(photo);
+  if (img) { const k = Math.max(W / img.width, H / img.height); x.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k); }
+  x.fillStyle = x.strokeStyle = "rgba(255,255,255,.16)"; x.lineWidth = 18;
+  if (P.pattern === "dots") for (let i = 40; i < W; i += 90) for (let j = 40; j < H; j += 90) { x.beginPath(); x.arc(i, j, 9, 0, 7); x.fill(); }
+  if (P.pattern === "lines") for (let i = -H; i < W; i += 90) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + H, H); x.stroke(); }
+  if (P.pattern === "rings") for (let r = 120; r < H; r += 140) { x.beginPath(); x.arc(W / 2, H / 2, r, 0, 7); x.stroke(); }
+  if (ICONS[P.deco]) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 24 24" fill="none" stroke="${P.decoColor}" color="${P.decoColor}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[P.deco]}</svg>`;
+    const i = await loadImg("data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg));
+    if (i) [[.13, .09, 150, -.3], [.84, .16, 110, .25], [.5, .06, 80, 0], [.1, .77, 100, .3], [.89, .83, 160, -.2]].forEach(([px, py, s, r]) => { x.save(); x.translate(W * px, H * py); x.rotate(r); x.drawImage(i, -s / 2, -s / 2, s, s); x.restore(); });
+  }
+}
+
+const shrink = async file => {
+  const url = URL.createObjectURL(file), i = await loadImg(url); URL.revokeObjectURL(url);
+  if (!i) throw new Error("Image illisible.");
+  const k = Math.min(1, 1600 / Math.max(i.width, i.height)), c = h("canvas", { width: i.width * k, height: i.height * k });
+  c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", .82);
+};
+
+function studio() {
+  let P = custom(), tk = 0, timer, last = "";
+  const img = h("img", { className: "st-img", alt: "Aperçu de ta story" }), controls = h("div", { className: "st-ctl" });
+  const data = () => ({ head: HEAD, body: qText(), color: P.band });
+  const build = () => storyBlob({ ...data(), url: myUrl().replace(/^https?:\/\//, ""), sty: "custom" });
+  const render = () => { clearTimeout(timer); timer = setTimeout(async () => { const k = ++tk, b = await build(); if (k !== tk) return; if (last) URL.revokeObjectURL(last); img.src = last = URL.createObjectURL(b); }, 120); };
+  const set = (o, redraw) => { Object.assign(P, o); store.set("custom", JSON.stringify(P)); setOpt("sty", "custom"); if (redraw) draw(); render(); };
+  const color = (k, label) => h("label", { className: "st-color" }, h("input", { type: "color", value: P[k], oninput: e => set({ [k]: e.target.value }) }), label);
+  const range = (k, label, min, max) => h("label", { className: "st-range" }, label, h("input", { type: "range", min, max, value: P[k], oninput: e => set({ [k]: +e.target.value }) }));
+  const chips = (k, list) => h("div", { className: "chips wrap" }, ...list.map(([v, l, icon]) => h("button", { type: "button", className: "chip" + (P[k] === v ? " on" : ""), onclick: () => set({ [k]: v }, true) }, icon ? ico(ICONS[icon]) : null, l)));
+  const panel = (t, ...k) => h("section", { className: "card st-panel" }, h("h2", { className: "gt" }, t), ...k);
+  const THEMES = [["Aurore", "#2a1752", "#ff7a3d", "#d8c9ff"], ["Océan", "#03254c", "#2ec4e6", "#bfe3ff"], ["Bonbon", "#ff5c93", "#ffc4d9", "#ffe2a8"], ["Forêt", "#0b3d2e", "#7bd88f", "#c0f0d8"], ["Nuit", "#050507", "#2b2742", "#8b5cf6"], ["Feu", "#7a0c0c", "#ffb000", "#ffe2a8"]];
+  const rnd = () => "#" + Math.floor(Math.random() * 16777216).toString(16).padStart(6, "0");
+  function draw() {
+    const file = h("input", { type: "file", accept: "image/*", hidden: true, onchange: act(async e => { if (!e.target.files[0]) return; photo = await shrink(e.target.files[0]); store.set("photo", photo); set({}, true); }) });
+    controls.replaceChildren(
+      panel("Thèmes", h("div", { className: "chips wrap" }, ...THEMES.map(([n, a, b, c]) => h("button", { type: "button", className: "chip", onclick: () => set({ bg1: a, bg2: b, band: c }, true) }, n))),
+        pbtn("Couleurs au hasard", () => set({ bg1: rnd(), bg2: rnd(), band: rnd(), headInk: "#ffffff" }, true), "soft", ICONS.dice)),
+      panel("Couleurs", h("div", { className: "st-colors" }, color("bg1", "Fond 1"), color("bg2", "Fond 2"), color("band", "Bandeau"), color("headInk", "Titre"), color("card", "Carte"), color("ink", "Question"), color("foot", "Texte du bas"), color("decoColor", "Icônes"))),
+      panel("Fond", range("angle", "Angle du dégradé", 0, 360), chips("pattern", [["none", "Uni"], ["dots", "Points"], ["lines", "Rayures"], ["rings", "Cercles"]]), file,
+        pbtn("Mettre ma photo en fond", () => file.click(), "soft", ICONS.image),
+        photo ? pbtn("Retirer la photo", () => { photo = ""; store.set("photo", ""); set({}, true); }, "soft", ICONS.trash) : null),
+      panel("Texte", h("input", { maxLength: 40, value: P.title, placeholder: "Titre du bandeau : " + HEAD, ariaLabel: "Titre du bandeau", oninput: e => set({ title: e.target.value }) }),
+        chips("font", Object.entries(FONTS).map(([k, v]) => [k, v[0]])), range("size", "Taille de la question", 60, 150)),
+      panel("Carte", range("radius", "Arrondi", 0, 100), range("alpha", "Opacité", 30, 100), range("y", "Position (format Story)", -300, 80), chips("logo", [[true, "Avec logo"], [false, "Sans logo"]])),
+      panel("Icônes décoratives", chips("deco", [["", "Aucune"], ["heart", "Cœurs", "heart"], ["star", "Étoiles", "star"], ["flame", "Flammes", "flame"], ["chat", "Bulles", "chat"], ["mail", "Lettres", "mail"], ["lock", "Secrets", "lock"]])),
+      panel("Format", h("div", { className: "chips wrap" }, ...Object.entries(IMG_FORMATS).map(([k, v]) => h("button", { type: "button", className: "chip" + (shareOpt("fmt") === k ? " on" : ""), onclick: () => { setOpt("fmt", k); set({}, true); } }, v.name))),
+        pbtn("Tout réinitialiser", () => { photo = ""; store.set("photo", ""); set(CUSTOM_DEF, true); }, "soft", ICONS.refresh)));
+  }
+  draw(); render();
+  const side = h("div", { className: "st-side" }, img,
+    pbtn("Partager ma story", () => { setOpt("sty", "custom"); return openShare(pf(), data()); }, "pri", ICONS.share),
+    pbtn("Enregistrer l’image", async () => download(await build()), "soft", ICONS.down));
+  return h("div", { className: "studio" }, side, controls);
 }
 
 /* petit autocollant : juste le lien, à ajouter en sticker photo */
@@ -390,7 +466,7 @@ async function sendImage(net, card, o = {}) {
   const url = myUrl(), text = o.text ?? msgText(true, card.msg);
   const blob = await storyBlob({ ...card, url: url.replace(/^https?:\/\//, "") });
   navigator.clipboard?.writeText(url).catch(() => { });
-  const tip = (markGoal(card) ? "✅ Objectif du jour validé ! " : "") + (HINT[net] || "Lien copié");
+  const tip = (markGoal(card) ? " Objectif du jour validé ! " : "") + (HINT[net] || "Lien copié");
   if (native) {
     const b64 = await toB64(blob), pkg = o.any ? "" : (chan(net)?.pkg || "");
     toast(tip);
@@ -415,7 +491,7 @@ async function sendImage(net, card, o = {}) {
 /* Message + lien, sans image */
 async function sendMessage(k, o = {}) {
   const url = myUrl(), text = o.text ?? msgText(true), c = chan(k);
-  const pre = markGoal(o.card) ? "✅ Objectif du jour validé ! " : "";
+  const pre = markGoal(o.card) ? " Objectif du jour validé ! " : "";
   if (native) {
     toast(pre + "Lien inclus dans le message");
     try { if (k !== "more" && typeof native.shareTextTo === "function") return void native.shareTextTo(text, c?.pkg || ""); } catch { /* ancien pont */ }
@@ -586,8 +662,8 @@ function activity(list) {
 }
 
 /* ───────── navigation (menu en haut) ───────── */
-const NAV = [["jouer", "/jouer", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["share", null, ICONS.share, "Partager"], ["fav", "/boite", ICONS.star, "Favoris"], ["set", "/reglages", ICONS.set, "Réglages"], ["credits", "/credits", ICONS.user, "Crédits"]];
-const navKey = () => { const s = location.pathname.split("/")[1]; return s === "jouer" ? "jouer" : s === "boite" ? (tab === "fav" ? "fav" : "boite") : s === "reglages" ? "set" : s === "credits" ? "credits" : ""; };
+const NAV = [["jouer", "/jouer", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["share", null, ICONS.share, "Partager"], ["perso", "/perso", ICONS.palette, "Personnalisé"], ["set", "/reglages", ICONS.set, "Réglages"], ["credits", "/credits", ICONS.user, "Crédits"]];
+const navKey = () => { const s = location.pathname.split("/")[1]; return s === "jouer" ? "jouer" : s === "boite" ? "boite" : s === "reglages" ? "set" : s === "credits" ? "credits" : s === "perso" ? "perso" : ""; };
 const nav = () => {
   const cur = navKey(), unread = cfg.user?.unread || 0;
   const badge = () => unread ? h("i", { className: "nb" }, unread > 9 ? "9+" : String(unread)) : null;
@@ -597,7 +673,7 @@ const nav = () => {
       const props = { className: "ni" + (k === cur ? " on" : "") + (k === "share" ? " ctr" : ""), ariaLabel: label, title: label };
       const kids = [ico(ic), h("span", { className: "nl" }, label), k === "boite" ? badge() : null];
       if (!href) return h("button", { type: "button", ...props, onclick: act(() => shareStory(pf(), ownCard(pf()))) }, ...kids);
-      return h("a", { href, ...props, onclick: () => { if (k === "fav") tab = "fav"; if (k === "boite") tab = "all"; } }, ...kids);
+      return h("a", { href, ...props, onclick: () => { if (k === "boite") tab = "all"; } }, ...kids);
     })),
     h("div", { className: "tr" }, h("a", { href: "/dons", className: "bell heart", ariaLabel: "Soutenir MistDrop", title: "Dons" }, ico(ICONS.heart)),
       h("a", { href: "/boite", className: "bell", ariaLabel: "Messages", onclick: () => { tab = "all"; } }, ico(ICONS.bell), badge())));
@@ -633,7 +709,7 @@ const views = {
       h("div", { className: "bot" },
         h("button", { className: "white", onclick: () => go("/age") }, "Commencer"),
         link("J’ai déjà un compte", "/connexion", "ghost"),
-        !inApp && link("📲 Télécharger l’app Android", "/telecharger", "dlbtn"),
+        !inApp && link("Télécharger l’app Android", "/telecharger", "dlbtn"),
         h("p", { className: "legal" }, "En continuant, tu acceptes nos ", link("conditions d’utilisation", "/confidentialite", "u"), " et notre ", link("politique de confidentialité", "/confidentialite", "u"), ".")));
     return screen("splash", art, text);
   },
@@ -670,7 +746,7 @@ const views = {
   pw() {
     const [lab, inp] = pillInput("password", "mot de passe", "password"), b = nextBtn("Créer mon compte"), hint = h("p", { className: "hint" }, "10 caractères minimum.");
     inp.autocomplete = "new-password";
-    inp.oninput = () => { const n = inp.value.length; b.disabled = n < 10; hint.textContent = n < 10 ? "Encore " + (10 - n) + " caractère" + (10 - n > 1 ? "s" : "") : "Parfait 👍"; };
+    inp.oninput = () => { const n = inp.value.length; b.disabled = n < 10; hint.textContent = n < 10 ? "Encore " + (10 - n) + " caractère" + (10 - n > 1 ? "s" : "") : "Parfait"; };
     const f = h("form", { className: "fs", onsubmit: act(async () => {
       if (inp.value.length < 10) throw new Error("10 caractères minimum.");
       try { await api("register", "POST", { pseudo: ob.pseudo, password: inp.value, age: true }); }
@@ -721,7 +797,7 @@ const views = {
           presets.unshift(t); return persist(t === PROMPTS[0] ? "" : t);
         }, "soft")),
       mineLbl, mine, h("span", { className: "lbl" }, "Idées"), chips,
-      pbtn("Au hasard 🎲", () => { const q = PROMPTS[Math.floor(Math.random() * PROMPTS.length)]; input.value = q; return persist(q === PROMPTS[0] ? "" : q); }, "soft"));
+      pbtn("Au hasard", () => { const q = PROMPTS[Math.floor(Math.random() * PROMPTS.length)]; input.value = q; return persist(q === PROMPTS[0] ? "" : q); }, "soft", ICONS.dice));
     const hist = (() => { try { return JSON.parse(store.get("hist") || "[]"); } catch { return []; } })();
     const done = store.get("sh") === new Date().toDateString();
     const dots = Array.from({ length: 7 }, (_, i) => {
@@ -729,17 +805,17 @@ const views = {
       return h("span", { className: "hd" + (on ? " on" : "") + (i === 6 ? " now" : "") }, h("i", {}, on ? ico(ICONS.check) : null), h("small", {}, d.toLocaleDateString("fr-FR", { weekday: "narrow" })));
     });
     const lv = LEVELS.reduce((a, [m], k) => list.length >= m ? k : a, 0), nextAt = LEVELS[lv + 1]?.[0], prevAt = LEVELS[lv][0];
-    if (+store.get("lv") < lv) setTimeout(() => { toast("🎉 Niveau " + lv + " : " + LEVELS[lv][1]); sfx.send(); }, 900);
+    if (+store.get("lv") < lv) setTimeout(() => { toast(" Niveau " + lv + " : " + LEVELS[lv][1]); sfx.send(); }, 900);
     store.set("lv", lv);
     const canAlert = !native && "Notification" in window && Notification.permission === "default";
     const habit = h("section", { className: "card habit" },
-      h("div", { className: "hh" }, h("span", { className: "flame" }, "🔥"),
+      h("div", { className: "hh" }, h("span", { className: "flame" }, ico(ICONS.flame)),
         h("div", {}, h("b", {}, streak + (streak > 1 ? " jours d’affilée" : " jour")), h("small", {}, "Reviens demain pour atteindre " + (streak + 1) + " jours"))),
       h("div", { className: "hdots" }, ...dots),
       h("div", { className: "mission" + (done ? " ok" : "") }, h("span", { className: "mk" }, done ? ico(ICONS.check) : null),
         h("span", {}, "Objectif du jour : partage ton lien en story"),
         done ? null : btn("Partager", () => shareStory(pf(), ownCard(pf())), "pri")),
-      h("div", {}, h("div", { className: "lvl-h" }, h("b", {}, "Niveau " + lv + " · " + LEVELS[lv][1]), h("span", { className: "muted" }, nextAt ? list.length + " / " + nextAt : "Max 👑")),
+      h("div", {}, h("div", { className: "lvl-h" }, h("b", {}, "Niveau " + lv + " · " + LEVELS[lv][1]), h("span", { className: "muted" }, nextAt ? list.length + " / " + nextAt : "Max")),
         h("div", { className: "lv-bar", style: "margin-top:10px" }, h("i", { style: "width:" + (nextAt ? Math.round((list.length - prevAt) / (nextAt - prevAt) * 100) : 100) + "%" }))),
       canAlert ? pbtn("Être prévenu quand quelqu’un m’écrit", async () => {
         store.set("alerts", "1");
@@ -790,7 +866,7 @@ const views = {
       a.style.setProperty("--i", Math.min(i, 8)); return a;
     };
     const TABS = [["all", "Tous"], ["unread", "Non lus" + (unread ? " " + unread : "")], ["fav", "Favoris"], ["arch", "Archivés"]];
-    const EMPTY = { all: "Aucun message pour l’instant", unread: "Tout est lu 🎉", fav: "Aucun favori", arch: "Aucun message archivé" };
+    const EMPTY = { all: "Aucun message pour l’instant", unread: "Tout est lu", fav: "Aucun favori", arch: "Aucun message archivé" };
     const draw = () => {
       tabs.replaceChildren(...TABS.map(([k, l]) =>
         h("button", { type: "button", role: "tab", ariaSelected: String(tab === k), className: tab === k ? "on" : "", onclick: () => { tab = k; draw(); refreshNav(); } }, l)));
@@ -826,7 +902,7 @@ const views = {
       const b = h("button", { type: "button", className: "sw" + (i ? "" : " on"), ariaLabel: "Couleur " + (i + 1), onclick: () => { color = c; stk.style.setProperty("--c", c); swatches.forEach(s => s.classList.toggle("on", s === b)); } });
       b.style.background = c; return b;
     });
-    const cardData = () => ({ head: "Message anonyme", body: m.text, color, msg: "Je réponds à vos messages anonymes 👻" });
+    const cardData = () => ({ head: "Message anonyme", body: m.text, color, msg: "Je réponds à vos messages anonymes" });
     const arow = (icon, text, fn, cls = "") => { const l = h("span", { className: "sl" }, text), b = h("button", { type: "button", className: "srow " + cls, onclick: act(() => fn(l, b)) }, SI(icon), l); return b; };
     const fav = arow(ICONS.star, m.fav ? "Retirer des favoris" : "Ajouter aux favoris", async l => { await api(`msg/${id}/fav`, "POST"); m.fav = 1 - m.fav; fav.classList.toggle("on", !!m.fav); l.textContent = m.fav ? "Retirer des favoris" : "Ajouter aux favoris"; }, m.fav ? "on" : "");
     const arch = arow(ICONS.archive, m.arch ? "Désarchiver" : "Archiver", async l => { await api(`msg/${id}/arch`, "POST"); m.arch = 1 - m.arch; l.textContent = m.arch ? "Désarchiver" : "Archiver"; });
@@ -912,7 +988,7 @@ const views = {
         row(ICONS.refresh, upd ? "Mettre à jour" : "Mises à jour", sv(upd ? plural(upd.n, "nouveauté", "nouveautés") : "À jour"), async () => {
           if (upd) return openUpdate();
           await checkUpdate();
-          toast(upd ? plural(upd.n, "nouveauté", "nouveautés") + " : touche pour mettre à jour" : "Tu as la dernière version ✅");
+          toast(upd ? plural(upd.n, "nouveauté", "nouveautés") + " : touche pour mettre à jour" : "Tu as la dernière version");
         }),
         upd ? upd.notes.map(t => info(ICONS.star, t)) : null,
         info(ICONS.tag, "Version", null, sv(store.get("ver") || "—"))),
@@ -989,7 +1065,11 @@ const views = {
         info(ICONS.home, "Hébergement", "Pour que MistDrop reste rapide"),
         info(ICONS.inbox, "Base de données", "Tes messages, stockés en sécurité"),
         info(ICONS.shield, "Protection anti-spam", "CAPTCHA et modération"))),
-      h("p", { className: "hint" }, "Les dons sont facultatifs : tout reste gratuit pour tout le monde. Merci 💜")];
+      h("p", { className: "hint" }, "Les dons sont facultatifs : tout reste gratuit pour tout le monde. Merci")];
+  },
+
+  perso() {
+    return [nav(), h("div", { className: "stack" }, head("Personnalisé", "Crée ta story avec les couleurs que tu veux"), studio())];
   },
 
   credits() {
@@ -1086,7 +1166,7 @@ async function start() {
       else history.replaceState(null, "", "/jouer");
     }
     const p = location.pathname, seg = p.split("/").filter(Boolean), s0 = seg[0] || "";
-    const authed = ["jouer", "boite", "reglages"].includes(s0), steps = ["age", "plateforme", "pseudo", "motdepasse", "connexion", "inscription"].includes(s0);
+    const authed = ["jouer", "boite", "reglages", "perso"].includes(s0), steps = ["age", "plateforme", "pseudo", "motdepasse", "connexion", "inscription"].includes(s0);
     if (authed && !cfg.user) return go("/connexion");
     if (cfg.user && steps) return go("/jouer");
     if (s0 === "inscription") return go("/age");
@@ -1095,7 +1175,7 @@ async function start() {
     if (s0 === "motdepasse" && !/^[a-z0-9_]{3,20}$/.test(ob.pseudo)) return go("/pseudo");
 
     const V = p.startsWith("/@") ? () => views.profile(decodeURIComponent(p.slice(2)))
-      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, jouer: views.play, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), reglages: views.settings, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits }[s0] || views.splash;
+      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, jouer: views.play, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), reglages: views.settings, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits, perso: views.perso }[s0] || views.splash;
     const view = await V(), list = (Array.isArray(view) ? view : [view]).filter(Boolean);
     swap(() => {
       const shell = authed || (s0 === "credits" && !!cfg.user);            // Crédits garde le menu quand on est connecté
