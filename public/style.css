@@ -540,3 +540,32 @@ body:not(.app):not(.step) main.page,body:not(.app):not(.step) main.narrow{margin
 .dlopt em{font:600 10px/1 Inter,sans-serif;padding:5px 8px;border-radius:99px;background:var(--acc);color:var(--on)}
 .dlpane{display:grid;gap:14px}
 .dlwarn{margin:0;padding:16px;border-radius:18px;border:2px solid var(--red);text-align:center;font-weight:600}
+
+/* ───────── Thème portefeuille bleu nuit ───────── */
+:root,:root[data-theme=light]{--bg:#07080b;--s1:#14181f;--s2:#1d222c;--s3:#2a313e;--line:rgba(255,255,255,.1);--ink:#fff;--mut:#9aa3b5;--acc:#4ea3e8;--on:#04101f;--soft:rgba(78,163,232,.18);color-scheme:dark}
+body,button,input,textarea,select,h1,h2{font-family:Urbanist,Inter,sans-serif!important}
+body{background:radial-gradient(120% 55% at 50% -5%,#4d78b8 0%,#173670 35%,transparent 75%),var(--bg);background-attachment:fixed;min-height:100dvh}
+.card,.sgroup,.tile,.rkrow{background:linear-gradient(180deg,rgba(35,41,54,.85),rgba(14,16,22,.9));border:1px solid var(--line);border-radius:28px}
+.pri,.white{background:#fff!important;color:#07080b!important}
+body.app>header{display:flex;align-items:center;justify-content:space-between;max-width:560px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 18px 6px}
+header .logo span{font-weight:800;font-size:24px}
+.htop{display:none!important}
+.hero{position:relative;margin-top:30px!important;text-align:center;overflow:visible}
+.hero::before,.hero::after{content:"";position:absolute;z-index:-1;left:9%;right:9%;top:-28px;height:60px;border-radius:24px 24px 0 0;background:rgba(255,255,255,.09);border:1px solid var(--line)}
+.hero::before{left:17%;right:17%;top:-48px;opacity:.6}
+.hero .tally-n{font-size:64px;font-weight:800}.hero .tally-row{justify-content:center}
+.pav{position:relative;display:inline-grid;place-items:center;flex:none;width:46px;height:46px;border-radius:50%;background:#e6a93a;color:#07080b;font-weight:800}
+.pav img{width:100%;height:100%;border-radius:50%;object-fit:cover}.pav.xl{width:104px;height:104px;font-size:40px}
+.st{position:absolute;right:0;bottom:0;width:26%;height:26%;border-radius:50%;background:#3ddc84;border:2px solid #07080b}
+.st.idle{background:#f5b83d}.st.dnd{background:#ff5a6e}.st.invisible{background:#7b8190}.pav:not(.xl):not(header .pav) .st{display:none}
+.recent{margin:18px 0}.rtabs{display:flex;justify-content:flex-end}
+.rtabs button{border:0;padding:13px 26px;background:none;color:var(--mut);font-size:16px;cursor:pointer}
+.rtabs .on{background:#171b23;color:#fff;border-radius:22px 22px 0 0}
+.rows{background:#171b23;border-radius:28px 0 28px 28px;padding:8px}
+.rrow{display:flex;gap:12px;align-items:center;padding:12px;color:var(--ink);text-decoration:none}
+.rrow>span:nth-child(2){flex:1;min-width:0;display:grid}.rrow small{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rrow time{font-size:12px;color:var(--mut)}
+.phero{display:grid;justify-items:center;gap:8px;text-align:center;padding:24px;overflow-wrap:anywhere}
+.chip{padding:7px 14px;border-radius:99px;background:var(--s3)}
+.fi{width:100%;margin:6px 0;padding:15px 18px;border-radius:20px;border:1px solid var(--line);background:var(--s2);color:var(--ink);font-size:16px}
+.folio{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin-bottom:12px}
+.folio article{display:grid;gap:8px;padding:14px;overflow-wrap:anywhere}.folio img{width:100%;border-radius:18px}
