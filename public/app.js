@@ -224,9 +224,9 @@ const pbtn = (label, fn, cls, icon) => { const b = btn("", fn, "pillbtn " + cls)
 async function rawApi(path, method = "GET", body) {
   let res, data;
   try { res = await fetch("/api/" + path, { method, body: body && JSON.stringify(body) }); }
-  catch { throw new Error("Connexion impossible. Vérifie ton réseau."); }
-  try { data = await res.json(); } catch { throw new Error("Le serveur ne répond pas correctement (" + res.status + ")."); }
-  if (!res.ok) throw new Error(data.error || "Erreur " + res.status);
+  catch { throw Object.assign(new Error("Connexion impossible. Vérifie ton réseau."), { status: 0 }); }
+  try { data = await res.json(); } catch { throw Object.assign(new Error("Le serveur ne répond pas correctement (" + res.status + ")."), { status: res.status || 500 }); }
+  if (!res.ok) throw Object.assign(new Error(data.error || "Erreur " + res.status), { status: res.status });
   return data;
 }
 const cache = new Map(), rankC = new Map();
@@ -607,8 +607,9 @@ const TABS = [["accueil", "/accueil", ICONS.home, "Accueil"], ["boite", "/boite"
 const SUB = ["perso", "dons", "aide", "confidentialite", "credits", "telecharger"];
 const navKey = () => { const s = location.pathname.split("/")[1]; return SUB.includes(s) ? "reglages" : s; };
 const navEl = h("nav", { id: "dock-nav", className: "dock", ariaLabel: "Navigation principale", hidden: true });
+navEl.append(h("a", { href: "/accueil", className: "nbrand", ariaLabel: "MistDrop" }, h("img", { src: "/logo.png", alt: "", width: 34, height: 34 }), h("span", {}, "MistDrop")));   // visible seulement sur ordinateur
 TABS.forEach(([k, href, ic, label]) => {
-  const a = h("a", { href, className: "ni", ariaLabel: label, title: label, onclick: () => { if (k === "boite") tab = "all"; } }, ico(ic));
+  const a = h("a", { href, className: "ni", ariaLabel: label, title: label, onclick: () => { if (k === "boite") tab = "all"; } }, ico(ic), h("span", { className: "nl" }, label));
   a.dataset.k = k; navEl.append(a);
 });
 document.body.append(navEl);
@@ -934,7 +935,9 @@ const views = {
   },
 
   async profile(pseudo) {
-    const p = await api("user/" + encodeURIComponent(pseudo));
+    let p;
+    try { p = await api("user/" + encodeURIComponent(pseudo)); }
+    catch (e) { return unavailableProfile(pseudo, e.status ?? 500); }
     const t0 = Date.now(), hp = h("input", { name: "website", tabIndex: -1, autocomplete: "off", className: "hp", ariaHidden: "true" });
     const text = h("textarea", { name: "text", maxLength: 300, required: true, placeholder: "Écris ton message…", ariaLabel: "Message" }), count = h("small", { className: "cnt" }, "0/300");
     const dk = "dr:" + p.pseudo; text.value = store.get(dk) || "";
@@ -1106,6 +1109,24 @@ function recoveryScreen(code) {
     h("div", { className: "bot" }, h("label", { className: "rck", htmlFor: "rk" }, ck, "J’ai noté mon code"), next));
 }
 
+/* profil introuvable ou base indisponible : on explique et on propose de créer son lien */
+function unavailableProfile(pseudo, status) {
+  const gone = status === 404;
+  return screen("unavail",
+    h("div", { className: "mid" },
+      mascot("big"),
+      h("h1", { className: "sh" }, "Profil indisponible"),
+      h("p", { className: "muted" }, gone ? "@" + pseudo + " n’existe pas ou a été supprimé." : "@" + pseudo + " ne peut pas s’afficher pour le moment."),
+      h("p", { className: "why" }, gone
+        ? "Soit le compte a été supprimé par son propriétaire, soit le lien est mal écrit."
+        : status === 0 ? "Ta connexion semble coupée. Vérifie ton réseau puis réessaie."
+        : "Un problème technique (base de données) empêche de charger ce profil. Ce n’est pas ta faute : réessaie dans quelques minutes.")),
+    h("div", { className: "bot" },
+      h("button", { className: "white", onclick: () => go("/age") }, "Créer mon lien"),
+      !gone && h("button", { className: "ghost", onclick: () => start() }, "Réessayer"),
+      cfg?.user ? link("Retour à l’accueil", "/accueil", "ghost") : link("J’ai déjà un compte", "/connexion", "ghost")));
+}
+
 /* ───────── écran de série ───────── */
 const FLAME = '<svg viewBox="0 0 120 140" aria-hidden="true"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0abfc"/><stop offset=".55" stop-color="#c026d3"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs><path fill="url(#fg)" d="M58 4c6 26 46 46 46 84 0 28-20 48-45 48S14 117 14 90c0-18 9-32 20-42 1 13 7 20 14 22C40 44 46 22 58 4z"/><path fill="#fae8ff" opacity=".85" d="M60 68c4 16 22 24 22 44 0 13-10 21-22 21s-22-8-22-21c0-12 8-18 12-27 2 7 5 10 9 11-3-10-2-19 1-28z"/></svg>';
 function showStreak() {
@@ -1169,7 +1190,7 @@ async function start() {
       syncNav(shell && !(s0 === "boite" && seg[1]));                                      // barre du bas : sauf dans un message ouvert
       document.body.classList.toggle("app", shell); document.body.classList.toggle("step", steps);
       $("#nav").replaceChildren(...(cfg.user ? [] : [link("Connexion", "/connexion", "btn")]));
-      app.className = shell ? "appmain" : p.startsWith("/@") ? "narrow" : "page";
+      app.className = shell ? "appmain" : p.startsWith("/@") ? "narrow" : "page"; app.dataset.v = p.startsWith("/@") ? "profile" : s0 || "splash";
       app.replaceChildren(...list); scrollTo({ top: restoreY ?? (same ? y : 0), behavior: "instant" }); restoreY = null; saveState();
       if (s0 === "accueil" && !$(".streak") && store.get("seenStreak") !== new Date().toDateString()) showStreak();
     });

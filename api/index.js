@@ -61,7 +61,7 @@ async function limit(key, max, seconds) {
 
 /* CAPTCHA Cloudflare : chaque jeton est à usage unique, vérifié côté serveur, pour ce site et pour cette personne */
 async function captcha(token, env, clientIp, host) {
-  await limit("cap" + clientIp, 40, 600);
+  await limit("cap" + await hmac(clientIp, env.APP_SECRET), 40, 600);   // adresse hachée : jamais d'IP en clair dans la base
   if (typeof token !== "string" || token.length < 10 || token.length > 2048) throw new Fail("Valide le CAPTCHA.", 403);
   const form = new FormData();
   form.set("secret", env.TURNSTILE_SECRET); form.set("response", token);
@@ -102,12 +102,13 @@ async function api(req, env, path) {
   const ip = await hmac(clientIp, env.APP_SECRET);
 
   if (method !== "GET") {
-    let origin; try { origin = new URL(req.headers.get("Origin") || "").host; } catch { /* absent */ }
-    if (origin !== req.headers.get("host")) throw new Fail("Origine refusée", 403);
+    /* anti-CSRF : la requête doit venir de notre propre site (Origin identique, ou Sec-Fetch-Site: same-origin quand le navigateur n'envoie pas Origin) */
+    let origin; try { origin = new URL(req.headers.get("Origin") || "").host; } catch { /* absent ou « null » */ }
+    if (origin !== req.headers.get("host") && req.headers.get("sec-fetch-site") !== "same-origin") throw new Fail("Origine refusée", 403);
   }
 
   const [gateExp, gateSig] = (jar.g || "").split(".");
-  const human = +gateExp > now() && gateSig === await hmac("gate" + gateExp + ip, env.APP_SECRET);
+  const human = +gateExp > now() && !!gateSig && same(gateSig, await hmac("gate" + gateExp + ip, env.APP_SECRET));
   const user = jar.s ? await query("SELECT u.* FROM sessions s JOIN users u ON u.id=s.uid WHERE s.token=$1 AND s.exp>$2", await sha(jar.s), now()).one() : null;
 
   let body = {};
@@ -116,6 +117,7 @@ async function api(req, env, path) {
     const raw = await req.text();
     if (raw.length > 4000) throw new Fail("Requête trop grande", 413);
     try { body = JSON.parse(raw || "{}"); } catch { throw new Fail("Format invalide"); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Fail("Format invalide");
   }
   const str = (v, min, max) => {
     v = typeof v === "string" ? v.trim() : "";

@@ -1,6 +1,23 @@
 {
-  "v": "2026.12.13-25",
+  "v": "2026.12.13-26",
   "releases": [
+    {
+      "v": "2026.12.13-26",
+      "notes": [
+        "Format ordinateur amélioré : accueil, personnalisation et envoi en colonnes",
+        "Partage : la fenêtre défile et la personnalisation fonctionne",
+        "Page « Profil indisponible » avec bouton Créer mon lien",
+        "Sécurité renforcée"
+      ]
+    },
+    {
+      "v": "2026.12.13-26",
+      "notes": [
+        "Nouvelle version ordinateur : menu à gauche, pages sur deux colonnes",
+        "Page d’accueil et inscription repensées pour les grands écrans",
+        "Survols et défilement adaptés à la souris"
+      ]
+    },
     {
       "v": "2026.12.13-25",
       "notes": [
