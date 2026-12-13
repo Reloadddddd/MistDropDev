@@ -509,3 +509,6 @@ details.faq .si{flex:none}
 .updico{width:56px;height:56px;border-radius:50%;background:var(--soft);color:var(--acc);display:grid;place-items:center}.updico svg{width:26px;height:26px}
 @keyframes fade{from{opacity:0}}
 @keyframes sheetup{from{transform:translateY(100%)}}
+
+/* la popup « MistDrop pour Android » ne doit plus jamais s'afficher (même avec un ancien cache) */
+#dlb,.dlb{display:none!important}

@@ -518,7 +518,7 @@ function openShare(net0, card) {
   draw();
 }
 /* partage rapide (réglages) : direct, sans la fenêtre */
-const shareStory = (net, card) => store.get("quick") === "1" ? sendImage(net, card) : void openShare(net, card);
+const shareStory = (net, card) => store.get("quick") !== "0" ? sendImage(net, card) : void openShare(net, card);
 
 /* ───────── composants ───────── */
 const sticker = (head, body, color = COLORS[0]) => {
@@ -744,7 +744,7 @@ const views = {
       !u.open && h("p", { className: "warn" }, "Ta boîte est fermée : rouvre-la dans les réglages pour recevoir des messages."),
       h("div", { className: "cols" },
         h("div", { className: "num" }, h("p", { className: "hello" }, "Salut, ", h("b", {}, "@" + u.pseudo)), total, h("p", { className: "muted" }, "messages reçus")),
-        blk("Partager", actions, h("p", { className: "hint left" }, "Touche un réseau : choisis l’image ou le message, le lien est ajouté pour toi."), store.get("quick") === "1" ? pbtn("Options de partage", () => openShare(pf(), ownCard(pf())), "soft", ICONS.share) : null),
+        blk("Partager", actions, h("p", { className: "hint left" }, "Touche un réseau : l’image de ta carte part direct, avec ton lien."), store.get("quick") !== "0" ? pbtn("Plus d’options : message, format, style…", () => openShare(pf(), ownCard(pf())), "soft", ICONS.share) : null),
         blk("Ta carte", h("div", { className: "hero" }, sticker(HEAD, qText(), NET[pf()].color)),
           h("div", { className: "urlrow" }, h("span", { className: "urltxt" }, myUrl().replace(/^https?:\/\//, "")),
             h("button", { type: "button", className: "ib", ariaLabel: "Copier le lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy)))),
@@ -892,7 +892,7 @@ const views = {
         toggle(ICONS.check, "Vibrations", "Un léger retour au toucher", store.get("hap") !== "0", v => { store.set("hap", v ? "1" : "0"); if (v) navigator.vibrate?.(10); })),
       ...group("Partage",
         open(ICONS.share, "Réseau par défaut", netVal, netPanel),
-        toggle(ICONS.send, "Partage rapide", "Partager direct, sans la fenêtre d’options", store.get("quick") === "1", v => { store.set("quick", v ? "1" : "0"); }),
+        toggle(ICONS.send, "Partage rapide", "Touche un réseau : l’image part direct, sans fenêtre", store.get("quick") !== "0", v => { store.set("quick", v ? "1" : "0"); }),
         open(ICONS.chat, "Message de partage", null, msgPanel),
         row(ICONS.link, "Copier mon lien", sv(myUrl().replace(/^https?:\/\//, "")), () => copy(myUrl()))),
       ...group("Compte",

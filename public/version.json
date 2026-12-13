@@ -1,6 +1,15 @@
 {
-  "v": "2026.12.13-3",
+  "v": "2026.12.13-4",
   "releases": [
+    {
+      "v": "2026.12.13-4",
+      "notes": [
+        "Partage direct en image dans Snapchat, Instagram et les autres, comme avant",
+        "Le lien est sur l’image, copié et ajouté au texte",
+        "Options de partage en un bouton (message, format, style)",
+        "Popup Android du bas supprimée"
+      ]
+    },
     {
       "v": "2026.12.13-3",
       "notes": [
