@@ -551,3 +551,9 @@ body.lock .upd{display:none}
   .st-ctl{grid-template-columns:1fr 1fr}
   main.appmain .w760,main.appmain .sset{max-width:900px}
 }
+/* réglages et crédits en haut à droite */
+.menu{grid-template-columns:repeat(4,1fr)}
+.tr{margin-left:auto}
+.bell.on{color:var(--acc);border-color:var(--acc)}
+@media(max-width:420px){.topbar .brand{font-size:0;gap:0}.tr{gap:6px}.tr .bell{width:40px;height:40px}}
+@media(min-width:1000px){.menu{grid-template-columns:1fr}}
