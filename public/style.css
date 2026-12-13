@@ -557,3 +557,13 @@ body.lock .upd{display:none}
 .bell.on{color:var(--acc);border-color:var(--acc)}
 @media(max-width:420px){.topbar .brand{font-size:0;gap:0}.tr{gap:6px}.tr .bell{width:40px;height:40px}}
 @media(min-width:1000px){.menu{grid-template-columns:1fr}}
+/* menu : 5 boutons égaux, Partager au centre */
+.menu{grid-template-columns:repeat(5,minmax(0,1fr));align-items:end}
+.ni.ctr .ico,.ni.ctr .ico svg{transition:transform .3s var(--spring)}
+.ni.ctr .ico{width:54px;height:54px;border-radius:50%;margin-top:-24px;box-shadow:0 0 0 5px var(--surf),0 8px 22px rgba(0,0,0,.35)}
+.ni.ctr .ico svg{width:24px;height:24px}
+.ni.ctr:hover .ico{transform:translateY(-3px)}
+@media(min-width:1000px){
+  .menu{grid-template-columns:1fr;align-items:stretch}
+  .ni.ctr{height:82px}.ni.ctr .ico{margin-top:0;box-shadow:none}
+}

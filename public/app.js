@@ -662,7 +662,7 @@ function activity(list) {
 }
 
 /* ───────── navigation (menu en haut) ───────── */
-const NAV = [["jouer", "/jouer", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["share", null, ICONS.share, "Partager"], ["perso", "/perso", ICONS.palette, "Personnalisé"]];
+const NAV = [["jouer", "/jouer", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["share", null, ICONS.share, "Partager"], ["perso", "/perso", ICONS.palette, "Personnalisé"], ["credits", "/credits", ICONS.user, "Crédits"]];
 const navKey = () => { const s = location.pathname.split("/")[1]; return s === "jouer" ? "jouer" : s === "boite" ? "boite" : s === "reglages" ? "set" : s === "credits" ? "credits" : s === "perso" ? "perso" : ""; };
 const nav = () => {
   const cur = navKey(), unread = cfg.user?.unread || 0;
@@ -675,7 +675,7 @@ const nav = () => {
       if (!href) return h("button", { type: "button", ...props, onclick: act(() => shareStory(pf(), ownCard(pf()))) }, ...kids);
       return h("a", { href, ...props, onclick: () => { if (k === "boite") tab = "all"; } }, ...kids);
     })),
-    h("div", { className: "tr" }, ...[["set", "/reglages", ICONS.set, "Réglages"], ["credits", "/credits", ICONS.user, "Crédits"]].map(([k, href, ic, label]) => h("a", { href, className: "bell" + (k === cur ? " on" : ""), ariaLabel: label, title: label }, ico(ic))),
+    h("div", { className: "tr" }, ...[["set", "/reglages", ICONS.set, "Réglages"]].map(([k, href, ic, label]) => h("a", { href, className: "bell" + (k === cur ? " on" : ""), ariaLabel: label, title: label }, ico(ic))),
       h("a", { href: "/dons", className: "bell heart", ariaLabel: "Soutenir MistDrop", title: "Dons" }, ico(ICONS.heart)),
       h("a", { href: "/boite", className: "bell", ariaLabel: "Messages", onclick: () => { tab = "all"; } }, ico(ICONS.bell), badge())));
 };
