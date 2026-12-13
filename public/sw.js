@@ -1,1 +1,2 @@
 self.addEventListener("fetch",e=>{if(e.request.mode==="navigate")e.respondWith(fetch(e.request).catch(()=>new Response("MistDrop est hors ligne.",{headers:{"Content-Type":"text/plain;charset=utf-8"}})))});
+self.addEventListener("notificationclick",e=>{e.notification.close();const u=e.notification.data||"/boite";e.waitUntil(clients.matchAll({type:"window"}).then(l=>l[0]?l[0].focus().then(w=>w.navigate(u)):clients.openWindow(u)))});

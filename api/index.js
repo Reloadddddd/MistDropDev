@@ -120,6 +120,7 @@ async function api(req, env, path) {
 
     await limit("drop" + ip + target.id, 5, 300);
     const text = str(body.text, 1, 300), low = text.toLowerCase();
+    if (body.website || !(body.t >= 1500)) return json({ ok: 1 });   // robot : on fait semblant que ça a marché
     if (!target.open) throw new Fail("Cette boîte est fermée.", 403);
     const words = [...BANNED, ...target.words.split(",").map(w => w.trim().toLowerCase()).filter(Boolean)];
     if (words.some(w => low.includes(w))) throw new Fail("Ce message contient un mot interdit.");

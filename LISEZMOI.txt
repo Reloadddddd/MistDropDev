@@ -1,0 +1,5 @@
+MistDrop – projet complet
+1. Mets l'adresse de ton site dans mistdrop-android/gradle.properties (SITE_URL=...)
+2. git add . && git commit -m "MistDrop+" && git push   (Vercel redéploie le site)
+3. GitHub > Actions > Build APK > Run workflow  -> l'APK arrive dans public/mistdrop.apk
+4. Le bouton de téléchargement apparait sur /telecharger

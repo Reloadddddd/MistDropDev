@@ -269,3 +269,29 @@ html:active-view-transition main>*,html:active-view-transition .cols>*,html:acti
 .action:first-child .action-i{background:#fffc00;color:#111;border-color:transparent}
 .action:first-child:hover .action-i{background:#fff45c}
 @media(min-width:900px){.getapp{grid-column:1/-1}}
+
+/* ───── MistDrop+ : couleurs de marque, questions, série, dons ───── */
+.action .action-i.b-snapchat,.action:hover .action-i.b-snapchat{background:#fffc00;color:#111;border-color:transparent}
+.action .action-i.b-instagram,.action:hover .action-i.b-instagram{background:linear-gradient(45deg,#fdb34a,#e1306c 55%,#833ab4);color:#fff;border-color:transparent}
+.action .action-i.b-whatsapp,.action:hover .action-i.b-whatsapp{background:#25d366;color:#fff;border-color:transparent}
+.action .action-i.b-x,.action:hover .action-i.b-x{background:#fff;color:#000;border-color:transparent}
+.action .action-i.b-tiktok,.action:hover .action-i.b-tiktok{background:#000;color:#fff;box-shadow:-2px -2px 0 #25f4ee,2px 2px 0 #fe2c55;border-color:transparent}
+.action .action-i.b-telegram,.action:hover .action-i.b-telegram{background:#2aabee;color:#fff;border-color:transparent}
+.pi.i-snapchat{color:#fffc00}
+.pi.i-instagram{color:#ff5c93}
+.pi.i-whatsapp{color:#25d366}
+.pi.i-x{color:#fff}
+.pi.i-tiktok{color:#25f4ee}
+.pi.i-telegram{color:#2aabee}
+
+.tr{display:flex;gap:8px;align-items:center}.bell.heart{color:var(--red)}
+.hp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0;padding:0;border:0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chips.wrap{flex-wrap:wrap;overflow:visible}
+.chip{flex:none;padding:9px 15px;border-radius:99px;background:var(--glass);border:1px solid var(--line);color:var(--mut);font-size:14px;font-weight:500;text-decoration:none;white-space:nowrap}
+.chip.on,.chip:hover{background:var(--soft);color:var(--ink);border-color:rgba(194,173,255,.45)}
+.streak{flex-direction:row;align-items:center;gap:14px}.streak p{font-size:13px}
+.flame{font-size:34px;animation:beat 1.8s ease-in-out infinite}
+.heartbig{width:76px;height:76px;border-radius:50%;background:rgba(255,143,163,.14);color:var(--red);display:grid;place-items:center;animation:beat 1.6s ease-in-out infinite}
+.heartbig .ico svg{width:38px;height:38px}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+@media (prefers-reduced-motion:reduce){.flame,.heartbig{animation:none}}
