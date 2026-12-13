@@ -59,15 +59,19 @@ const sfx = (() => {
 })();
 addEventListener("pointerdown", e => { if (e.target.closest?.("button, a.ni, a.bell, a.action, a.pillbtn, a.card, .opt, .chip, summary")) sfx.tap(); }, { passive: true });
 
+addEventListener("pointerdown", e => {                              // précharge la boîte dès que le doigt touche le menu
+  if (cfg?.user && e.target.closest?.("a[href='/boite'], a[href='/jouer']")) api("inbox").catch(() => { });
+  if (e.target.closest?.("button, a.ni, a.bell, .chip")) navigator.vibrate?.(6);
+}, { passive: true });
+
 /* ───────── état ───────── */
 let cfg, tab = "all", range = 7, ob = { m: 7, y: new Date().getFullYear() - 18, ageOk: false, plat: "instagram", pseudo: "" };
 const store = {
   get: k => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* stockage bloqué */ } },
 };
-const qIdx = () => { const i = +store.get("qi"); return PROMPTS[i] ? i : 0; };
-const qText = () => PROMPTS[qIdx()], qSuffix = () => qIdx() ? "?q=" + qIdx() : "";
-const qPrompt = fallback => PROMPTS[+new URLSearchParams(location.search).get("q")] || fallback;
+const qText = () => cfg?.user?.prompt || PROMPTS[0], qSuffix = () => "", qPrompt = fallback => fallback;
+const LEVELS = [[0, "Brume"], [1, "Petit fantôme"], [5, "Esprit"], [15, "Spectre"], [40, "Fantôme d’élite"], [100, "Légende"], [200, "Mythe"]];
 function touchStreak() {
   const d = new Date().toDateString(), last = store.get("sd");
   if (last === d) return +store.get("sn") || 1;
@@ -97,6 +101,7 @@ function liveInit() {
     try {
       const c = await api("config"); if (!c.user) return;
       cfg = c; const grew = noteUnread(c); refreshNav();
+      if (grew) cache.delete("inbox");
       if (grew && ["/boite", "/jouer"].includes(location.pathname)) start();
     } catch { /* hors ligne */ }
   };
@@ -127,13 +132,28 @@ const act = fn => async e => { e?.preventDefault?.(); try { await fn(e); } catch
 const btn = (label, fn, cls = "") => h("button", { type: "button", className: cls, onclick: act(fn) }, label);
 const pbtn = (label, fn, cls, icon) => { const b = btn("", fn, "pillbtn " + cls); if (icon) b.append(ico(icon)); b.append(label); return b; };
 
-async function api(path, method = "GET", body) {
+async function rawApi(path, method = "GET", body) {
   let res, data;
   try { res = await fetch("/api/" + path, { method, body: body && JSON.stringify(body) }); }
   catch { throw new Error("Connexion impossible. Vérifie ton réseau."); }
   try { data = await res.json(); } catch { throw new Error("Le serveur ne répond pas correctement (" + res.status + ")."); }
   if (!res.ok) throw new Error(data.error || "Erreur " + res.status);
   return data;
+}
+const cache = new Map();
+async function api(path, method = "GET", body) {
+  if (method === "GET" && path === "inbox") {                       // boîte : réutilisée 10 s, jamais chargée deux fois en même temps
+    const c = cache.get(path);
+    if (c && Date.now() - c.t < 10000) return c.p;
+    const p = rawApi(path); cache.set(path, { t: Date.now(), p }); p.catch(() => cache.delete(path)); return p;
+  }
+  const d = await rawApi(path, method, body);
+  if (method !== "GET") {
+    cache.clear();
+    if (/^(register|login|logout|password|account)$/.test(path)) cfg = null;                 // l'état de connexion change
+    else if (path.startsWith("msg/")) rawApi("config").then(c => { cfg = c; noteUnread(c); refreshNav(); }).catch(() => { });
+  }
+  return d;
 }
 const save = async o => { await api("settings", "POST", { words: cfg.user.words, open: cfg.user.open, ...o }); cfg = await api("config"); };
 
@@ -367,11 +387,38 @@ const views = {
     };
     const streak = touchStreak();
     const hero = () => $(".hero")?.replaceChildren(sticker(HEAD, qText(), NET[pf()].color));
-    const chips = h("div", { className: "chips" });
-    const drawChips = () => chips.replaceChildren(...PROMPTS.map((q, i) => h("button", { type: "button", className: "chip" + (qIdx() === i ? " on" : ""), onclick: () => { store.set("qi", i); hero(); drawChips(); } }, q)));
+    let presets = [...(u.presets || [])];
+    const input = h("input", { maxLength: 80, placeholder: "Écris ta propre question…", ariaLabel: "Ta question", value: u.prompt || "" });
+    const chips = h("div", { className: "chips" }), mine = h("div", { className: "chips" }), mineLbl = h("span", { className: "lbl" }, "Mes presets");
+    const persist = async prompt => { await api("prompt", "POST", { prompt, presets }); u.prompt = prompt; u.presets = presets; hero(); drawChips(); sfx.ok(); };
+    const drawChips = () => {
+      const cur = qText();
+      chips.replaceChildren(...PROMPTS.map(q => h("button", { type: "button", className: "chip" + (cur === q ? " on" : ""), onclick: act(() => { input.value = q; return persist(q === PROMPTS[0] ? "" : q); }) }, q)));
+      mine.replaceChildren(...presets.map((q, i) => h("span", { className: "chip pre" + (cur === q ? " on" : "") },
+        h("button", { type: "button", className: "pre-t", onclick: act(() => { input.value = q; return persist(q); }) }, q),
+        h("button", { type: "button", className: "pre-x", ariaLabel: "Supprimer ce preset", onclick: act(() => { presets.splice(i, 1); return persist(u.prompt || ""); }) }, "×"))));
+      mine.hidden = mineLbl.hidden = !presets.length;
+    };
     drawChips();
-    const picker = h("section", { className: "card qpick" }, h("h2", { className: "sec" }, "Ta question du moment", h("small", {}, "Tes amis la verront sur ton lien")), chips,
-      pbtn("Au hasard 🎲", () => { store.set("qi", Math.floor(Math.random() * PROMPTS.length)); hero(); drawChips(); }, "soft"));
+    const picker = h("section", { className: "card qpick" },
+      h("h2", { className: "sec" }, "Ta question", h("small", {}, "Tes amis la voient sur ton lien")), input,
+      h("div", { className: "row2" },
+        pbtn("Utiliser", () => { const t = input.value.trim(); return persist(t === PROMPTS[0] ? "" : t); }, "pri"),
+        pbtn("Enregistrer en preset", () => {
+          const t = input.value.trim();
+          if (!t) throw new Error("Écris d’abord ta question.");
+          if (presets.includes(t)) throw new Error("Déjà enregistré.");
+          if (presets.length >= 12) throw new Error("12 presets maximum.");
+          presets.unshift(t); return persist(t === PROMPTS[0] ? "" : t);
+        }, "soft")),
+      mineLbl, mine, h("span", { className: "lbl" }, "Idées"), chips,
+      pbtn("Au hasard 🎲", () => { const q = PROMPTS[Math.floor(Math.random() * PROMPTS.length)]; input.value = q; return persist(q === PROMPTS[0] ? "" : q); }, "soft"));
+    const lv = LEVELS.reduce((a, [m], k) => list.length >= m ? k : a, 0), nextAt = LEVELS[lv + 1]?.[0], prevAt = LEVELS[lv][0];
+    if (+store.get("lv") < lv) setTimeout(() => { toast("🎉 Niveau " + lv + " : " + LEVELS[lv][1]); sfx.send(); }, 900);
+    store.set("lv", lv);
+    const levelCard = h("div", { className: "card lvl" }, h("div", { className: "lvl-h" }, h("b", {}, "Niveau " + lv + " · " + LEVELS[lv][1]), h("span", { className: "muted" }, nextAt ? list.length + " / " + nextAt : "Max 👑")),
+      h("div", { className: "lv-bar" }, h("i", { style: "width:" + (nextAt ? Math.round((list.length - prevAt) / (nextAt - prevAt) * 100) : 100) + "%" })),
+      h("p", {}, nextAt ? "Encore " + (nextAt - list.length) + " message" + (nextAt - list.length > 1 ? "s" : "") + " pour passer au niveau suivant." : "Tu as atteint le niveau maximum."));
     const streakCard = h("div", { className: "card streak" }, h("span", { className: "flame" }, "🔥"), h("div", {}, h("b", {}, streak + (streak > 1 ? " jours d’affilée" : " jour")), h("p", {}, "Reviens chaque jour pour garder ta série")));
     return [
       nav(),
@@ -383,7 +430,7 @@ const views = {
           h("div", { className: "hero" }, sticker(HEAD, qText(), NET[pf()].color)),
           h("div", { className: "urlrow" }, h("span", { className: "urltxt" }, myUrl().replace(/^https?:\/\//, "")),
             h("button", { type: "button", className: "ib", ariaLabel: "Copier le lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy)))),
-        picker, streakCard,
+        picker, streakCard, levelCard,
         h("div", { className: "stats" }, stat(u.unread, "non lus", ICONS.mail, "#ff7a3d", "/boite"), stat(week, "cette semaine", ICONS.send, "#8b5cf6", "/boite")),
         h("div", { className: "actw" }, activity(list)),
         h("a", { href: "/dons", className: "card getapp" }, h("span", { className: "stat-i", style: "background:#ff6b8b" }, ico(ICONS.heart)), h("div", {}, h("b", {}, "Soutenir MistDrop"), h("p", {}, "100 % gratuit, sans pub : un don nous aide")), ico(ICONS.right, "chev")),
@@ -580,9 +627,9 @@ const go = async path => { history.pushState(null, "", path); await start(); };
 
 async function start() {
   try {
-    cfg = await api("config");
+    if (!cfg) cfg = await api("config");                    // plus d'aller-retour réseau à chaque page
     if (!cfg.human) return swap(gate);
-    noteUnread(cfg); if (cfg.user) liveInit();
+    noteUnread(cfg); if (cfg.user) { liveInit(); api("inbox").catch(() => { }); }
     if (location.pathname === "/" && cfg.user) history.replaceState(null, "", "/jouer");
     const p = location.pathname, seg = p.split("/").filter(Boolean), s0 = seg[0] || "";
     const authed = ["jouer", "boite", "reglages"].includes(s0), steps = ["age", "plateforme", "pseudo", "motdepasse", "connexion", "inscription"].includes(s0);
@@ -602,6 +649,7 @@ async function start() {
       app.replaceChildren(...list); scrollTo(0, 0);
     });
   } catch (e) {
+    cfg = null;
     swap(() => { app.className = "page"; document.body.classList.remove("app"); app.replaceChildren(card(e.message, btn("Réessayer", start, "pillbtn pri"))); });
   }
 }

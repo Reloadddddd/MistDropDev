@@ -30,6 +30,8 @@ const json = (data, status = 200, setCookie) => new Response(JSON.stringify(data
 });
 const parseCookies = header => Object.fromEntries(header.split(";").map(c => c.trim()).filter(Boolean).map(c => { const i = c.indexOf("="); return [c.slice(0, i), c.slice(i + 1)]; }));
 
+const presetsOf = v => { try { const a = JSON.parse(v || "[]"); return Array.isArray(a) ? a.filter(x => typeof x === "string").slice(0, 12) : []; } catch { return []; } };
+
 class Fail extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 
 async function limit(key, max, seconds) {
@@ -74,7 +76,7 @@ async function api(req, env, path) {
     const unread = user ? +(await query("SELECT COUNT(*) n FROM msgs WHERE uid=$1 AND seen=0 AND arch=0", user.id).one()).n : 0;
     return json({
       siteKey: env.TURNSTILE_SITE_KEY, human,
-      user: user && { pseudo: user.pseudo, open: !!user.open, words: user.words, unread },
+      user: user && { pseudo: user.pseudo, open: !!user.open, words: user.words, unread, prompt: user.prompt || "", presets: presetsOf(user.presets) },
     });
   }
   if (path === "gate" && method === "POST") {
@@ -115,7 +117,7 @@ async function api(req, env, path) {
   if (kind === "user" || kind === "drop") {
     const target = await query("SELECT * FROM users WHERE pseudo=$1", (arg || "").toLowerCase()).one();
     if (!target) throw new Fail("Ce profil n’existe pas.", 404);
-    if (kind === "user") return json({ pseudo: target.pseudo, prompt: PROMPT, open: !!target.open });
+    if (kind === "user") return json({ pseudo: target.pseudo, prompt: target.prompt || PROMPT, open: !!target.open });
     if (method !== "POST") throw new Fail("Introuvable", 404);
 
     await limit("drop" + ip + target.id, 5, 300);
@@ -153,6 +155,13 @@ async function api(req, env, path) {
     return json({ ok: 1 });
   }
 
+  if (path === "prompt" && method === "POST") {
+    const clean = v => str(v, 0, 80).replace(/[\u0000-\u001f]/g, " ");
+    const prompt = clean(body.prompt), list = (Array.isArray(body.presets) ? body.presets : []).slice(0, 12).map(clean).filter(Boolean);
+    if ([prompt, ...list].some(t => BANNED.some(w => t.toLowerCase().includes(w)))) throw new Fail("Ce texte contient un mot interdit.");
+    await query("UPDATE users SET prompt=$1, presets=$2 WHERE id=$3", prompt, JSON.stringify(list), user.id).run();
+    return json({ ok: 1 });
+  }
   if (path === "settings" && method === "POST") {
     await query("UPDATE users SET open=$1, words=$2 WHERE id=$3", body.open ? 1 : 0, str(body.words, 0, 300), user.id).run();
     return json({ ok: 1 });
