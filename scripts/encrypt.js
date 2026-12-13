@@ -1,7 +1,6 @@
 /*
  * Chiffre tous les messages et signalements de la base qui ne le sont pas encore (format enc2).
- * Les anciens messages « enc1: » sont d'abord déchiffrés avec ton ancien fichier,
- * à garder sous le nom lib/crypt-old.js le temps de la migration.
+ * Les messages déjà chiffrés (enc2) sont ignorés. Il faut MSG_KEY dans le fichier .env.
  *
  *   npm run encrypt             simulation : montre ce qui sera changé
  *   npm run encrypt -- --apply  applique
@@ -26,7 +25,7 @@ async function migrate(table, aad) {
       if (apply) await sql.query(`UPDATE ${table} SET text = $1 WHERE id = $2`, [await seal(plain, aad + r.uid), r.id]);
     }
   }
-  console.log(`${table} : ${done} ${apply ? "chiffrés" : "à chiffrer"}, ${skip} déjà chiffrés, ${lost} illisibles (ancienne clé introuvable).`);
+  console.log(`${table} : ${done} ${apply ? "chiffrés" : "à chiffrer"}, ${skip} déjà chiffrés, ${lost} illisibles (ancien format enc1, non récupérables).`);
 }
 
 await migrate("msgs", "msg:");

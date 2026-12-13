@@ -249,7 +249,7 @@ async function api(req, env, path) {
 async function handle(req) {
   const env = process.env, path = new URL(req.url, "http://x").searchParams.get("p") || "";
   try {
-    const missing = ["APP_SECRET", "DATABASE_URL", "TURNSTILE_SECRET"].filter(k => !env[k]);
+    const missing = ["APP_SECRET", "DATABASE_URL", "TURNSTILE_SECRET", "MSG_KEY"].filter(k => !env[k]);
     if (missing.length) throw new Fail("Configuration manquante sur Vercel : " + missing.join(", "), 500);
     sql ||= neon(env.DATABASE_URL);
 

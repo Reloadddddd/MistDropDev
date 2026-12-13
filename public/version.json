@@ -1,6 +1,13 @@
 {
-  "v": "2026.12.13-22",
+  "v": "2026.12.13-23",
   "releases": [
+    {
+      "v": "2026.12.13-23",
+      "notes": [
+        "Chiffrement des messages simplifié et fiabilisé",
+        "Nettoyage du projet : fichiers de migration retirés"
+      ]
+    },
     {
       "v": "2026.12.13-22",
       "notes": [
