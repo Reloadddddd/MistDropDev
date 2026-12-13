@@ -1,37 +1,30 @@
 {
-  "v": "2026.12.13-4",
+  "v": "2026.12.13-5",
   "releases": [
+    {
+      "v": "2026.12.13-5",
+      "notes": [
+        "Partage direct en image dans Snapchat, Instagram, WhatsApp, X, TikTok et Telegram",
+        "Ton lien est écrit sur l’image, copié et ajouté au texte envoyé",
+        "Nouvelle fenêtre d’options : image ou message, avec le lien inclus",
+        "Format Story ou Carré pour tes images",
+        "4 styles d’image : Sombre, Clair, Aurore et Couleur du réseau",
+        "Messages prêts à envoyer, modifiables, avec aperçu",
+        "Envoi aussi par Messenger, SMS, e-mail et Facebook",
+        "Autocollant lien à enregistrer pour l’ajouter en sticker",
+        "Guide pour mettre le lien dans Instagram, Snapchat et TikTok",
+        "Partage rapide et message de partage dans les réglages",
+        "Mise à jour : liste des nouveautés et bouton pour relancer",
+        "L’app reprend exactement là où tu t’étais arrêté, brouillons compris",
+        "Popup de téléchargement supprimée, plus de bouton Télécharger dans l’app",
+        "Thème clair ou sombre appliqué dès l’ouverture, sans clignotement"
+      ]
+    },
     {
       "v": "2026.12.13-4",
       "notes": [
         "Partage direct en image dans Snapchat, Instagram et les autres, comme avant",
-        "Le lien est sur l’image, copié et ajouté au texte",
-        "Options de partage en un bouton (message, format, style)",
         "Popup Android du bas supprimée"
-      ]
-    },
-    {
-      "v": "2026.12.13-3",
-      "notes": [
-        "Partage refait : image ou message, le lien est toujours inclus",
-        "Formats Story ou Carré, styles Sombre, Clair, Aurore et Couleur",
-        "Plus d’apps : Messenger, SMS, e-mail, Facebook, Telegram, X…",
-        "Autocollant lien à ajouter en sticker dans ta story",
-        "Partage rapide et message personnalisable dans les réglages",
-        "Mises à jour : liste des nouveautés et relance en un geste",
-        "L’app reprend exactement là où tu t’étais arrêté",
-        "Plus de bouton Télécharger dans l’app"
-      ]
-    },
-    {
-      "v": "2026.12.13-2",
-      "notes": [
-        "Nouveau menu en bas, pleine largeur",
-        "Réglages refaits : thème clair ou sombre, sons, vibrations",
-        "Accueil en sections avec série et objectif du jour",
-        "Boîte : recherche, filtre « non lus » et « tout marquer comme lu »",
-        "Pages Aide, Confidentialité et Dons refaites",
-        "L’app reprend là où tu t’étais arrêté"
       ]
     }
   ]
