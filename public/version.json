@@ -1,6 +1,13 @@
 {
-  "v": "2026.12.13-21",
+  "v": "2026.12.13-22",
   "releases": [
+    {
+      "v": "2026.12.13-22",
+      "notes": [
+        "Navigation plus fluide : barre du bas fixe, pages qui s’affichent tout de suite",
+        "Tes messages restent lisibles ici et sont protégés dans la base de données"
+      ]
+    },
     {
       "v": "2026.12.13-21",
       "notes": [

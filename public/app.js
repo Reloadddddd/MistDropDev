@@ -229,7 +229,10 @@ async function rawApi(path, method = "GET", body) {
   if (!res.ok) throw new Error(data.error || "Erreur " + res.status);
   return data;
 }
-const cache = new Map();
+const cache = new Map(), rankC = new Map();
+let meC = null;                                                    // mon rang, gardé 30 s
+const loadMe = async () => { if (meC && Date.now() - meC.t < 30000) return meC.d; const d = await rawApi("me").catch(() => null); meC = { t: Date.now(), d }; return d; };
+const meText = m => m?.pos ? "#" + m.pos + " · " + fmtN(m.score) + " pts" : "Rejoins le classement";
 async function api(path, method = "GET", body) {
   if (method === "GET" && path === "inbox") {                       // boîte : réutilisée 10 s, jamais chargée deux fois en même temps
     const c = cache.get(path);
@@ -243,7 +246,7 @@ async function api(path, method = "GET", body) {
   }
   const d = await rawApi(path, method, body);
   if (method !== "GET") {
-    cache.clear();
+    cache.clear(); rankC.clear(); meC = null;
     if (/^(register|login|logout|password|account)$/.test(path)) cfg = null;                 // l'état de connexion change
     else if (path.startsWith("msg/")) rawApi("config").then(c => { cfg = c; noteUnread(c); refreshNav(); }).catch(() => { });
   }
@@ -603,13 +606,21 @@ const av = (u, cls = "") => h("span", { className: "av " + cls }, (u.pseudo || "
 const TABS = [["accueil", "/accueil", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["classement", "/classement", ICONS.trophy, "Classement"], ["reglages", "/reglages", ICONS.set, "Réglages"]];
 const SUB = ["perso", "dons", "aide", "confidentialite", "credits", "telecharger"];
 const navKey = () => { const s = location.pathname.split("/")[1]; return SUB.includes(s) ? "reglages" : s; };
-const nav = () => {
-  const cur = navKey(), unread = cfg.user?.unread || 0;
-  return h("nav", { id: "dock-nav", className: "dock", ariaLabel: "Navigation principale" }, ...TABS.map(([k, href, ic, label]) =>
-    h("a", { href, className: "ni" + (k === cur ? " on" : ""), ariaLabel: label, title: label, onclick: () => { if (k === "boite") tab = "all"; } },
-      ico(ic), k === "boite" && unread ? h("i", { className: "nb" }, unread > 9 ? "9+" : String(unread)) : null)));
+const navEl = h("nav", { id: "dock-nav", className: "dock", ariaLabel: "Navigation principale", hidden: true });
+TABS.forEach(([k, href, ic, label]) => {
+  const a = h("a", { href, className: "ni", ariaLabel: label, title: label, onclick: () => { if (k === "boite") tab = "all"; } }, ico(ic));
+  a.dataset.k = k; navEl.append(a);
+});
+document.body.append(navEl);
+const syncNav = (show = !navEl.hidden) => {
+  navEl.hidden = !show;
+  const cur = navKey(), unread = cfg?.user?.unread || 0;
+  for (const a of navEl.children) {
+    a.classList.toggle("on", a.dataset.k === cur);
+    if (a.dataset.k === "boite") { a.querySelector(".nb")?.remove(); if (unread) a.append(h("i", { className: "nb" }, unread > 9 ? "9+" : String(unread))); }
+  }
 };
-const refreshNav = () => $("#dock-nav")?.replaceWith(nav());
+const refreshNav = () => syncNav();
 
 /* ───────── fenêtre « Partager » : les réseaux d'abord, le reste en dessous ───────── */
 const SHARE_IMG = ["snapchat", "instagram", "whatsapp", "telegram", "x", "tiktok", "messenger", "facebook"];
@@ -731,12 +742,13 @@ const views = {
   },
 
   async accueil() {
-    const u = cfg.user, [list, me] = await Promise.all([api("inbox"), api("me").catch(() => null)]);
+    const u = cfg.user, list = await api("inbox");
     const total = Math.max(+u.total || 0, list.length), streak = touchStreak();
     const bins = Array(7).fill(0); for (const m of list) { const d = dayIdx(m.at); if (d >= 0 && d < 7) bins[6 - d]++; }
     const peak = Math.max(...bins, 1), today = bins[6], hr = new Date().getHours();
     const num = h("div", { className: "tally-n" }, "0"); countUp(num, total);
     const spark = h("div", { className: "spark", ariaHidden: "true" }, ...bins.map((v, i) => { const e = h("i", { className: i === 6 ? "now" : "" }); e.style.setProperty("--h", Math.max(10, Math.round(v / peak * 100)) + "%"); return e; }));
+    const rankSub = h("small", {}, meC ? meText(meC.d) : "\u00a0"); loadMe().then(m => { rankSub.textContent = meText(m); });
     const canAlert = !native && "Notification" in window && Notification.permission === "default";
     return [
       h("header", { className: "htop" }, mascot("sm"), iconLink(ICONS.set, "/reglages", "Réglages")),
@@ -755,7 +767,7 @@ const views = {
         h("a", { href: "/boite", className: "tile", onclick: () => { tab = "unread"; } }, h("small", {}, "Non lus"), h("b", { className: "big" }, fmtN(u.unread))),
         h("button", { type: "button", className: "tile", onclick: act(showStreak) }, h("small", {}, "Série"), h("b", { className: "big flame" }, ico(ICONS.flame), String(streak)))),
       h("a", { href: "/classement", className: "card rowcard" }, SI(ICONS.trophy),
-        h("span", { className: "sl" }, "Classement", h("small", {}, me?.pos ? "#" + me.pos + " · " + fmtN(me.score) + " pts" : "Rejoins le classement")), ico(ICONS.right, "chev")),
+        h("span", { className: "sl" }, "Classement", rankSub), ico(ICONS.right, "chev")),
       canAlert ? pbtn("Être prévenu quand quelqu’un m’écrit", async () => {
         store.set("alerts", "1");
         if (await Notification.requestPermission() !== "granted") throw new Error("Autorise les notifications dans ton navigateur.");
@@ -823,18 +835,24 @@ const views = {
 
   async classement() {
     const list = h("div", { className: "rk" }), tabs = h("div", { className: "chips" });
+    let cur = "";
+    const paint = d => list.replaceChildren(...(d.rows.length ? d.rows.map(r => h("a", { href: "/@" + r.pseudo, className: "rkrow p" + r.pos + (r.me ? " me" : "") },
+      h("b", { className: "rkpos" }, String(r.pos)), av(r),
+      h("span", { className: "rkwho" }, "@" + r.pseudo, h("small", {}, plural(r.msgs, "message", "messages") + ", " + plural(r.days, "jour actif", "jours actifs"))),
+      h("strong", {}, fmtN(r.score) + " pts"))) : [h("div", { className: "empty" }, h("b", {}, "Personne n’est encore classé"), h("span", {}, "Sois le premier sur cette période."))]));
     const show = async key => {
+      cur = key;
       for (const b of tabs.children) b.classList.toggle("on", b.dataset.k === key);
-      const d = await api("ranking/" + key);
-      list.replaceChildren(...(d.rows.length ? d.rows.map(r => h("a", { href: "/@" + r.pseudo, className: "rkrow p" + r.pos + (r.me ? " me" : "") },
-        h("b", { className: "rkpos" }, String(r.pos)), av(r),
-        h("span", { className: "rkwho" }, "@" + r.pseudo, h("small", {}, plural(r.msgs, "message", "messages") + ", " + plural(r.days, "jour actif", "jours actifs"))),
-        h("strong", {}, fmtN(r.score) + " pts"))) : [h("div", { className: "empty" }, h("b", {}, "Personne n’est encore classé"), h("span", {}, "Sois le premier sur cette période."))]));
+      const c = rankC.get(key);
+      if (c) paint(c.d); else list.replaceChildren(h("div", { className: "empty" }, h("span", {}, "Chargement…")));
+      if (c && Date.now() - c.t < 20000) return;
+      const d = await rawApi("ranking/" + key); rankC.set(key, { t: Date.now(), d });
+      if (cur === key) paint(d);
     };
     for (const [k, label] of [["week", "Semaine"], ["month", "Mois"], ["all", "Général"]]) {
       const b = h("button", { type: "button", className: "chip", onclick: act(() => show(k)) }, label); b.dataset.k = k; tabs.append(b);
     }
-    await show("week");
+    show("week").catch(x => toast(x.message));
     return [tabHead("Classement", "Plus on t’écrit, plus tu montes"), tabs, list,
       lst(toggleRow(ICONS.trophy, "Apparaître dans le classement", "Les membres voient ton pseudo et tes points", !!cfg.user.ranked, async v => {
         await api("ranked", "POST", { ranked: v }); cfg = await api("config"); toast(v ? "Tu es dans le classement" : "Tu es retiré du classement"); await start();
@@ -1018,7 +1036,7 @@ async function apkInfo() {
 /* ───────── CAPTCHA ───────── */
 function gate() {
   const box = h("div", { className: "cf" }), msg = h("p", { className: "hint", role: "alert" });
-  app.className = ""; document.body.classList.remove("app");
+  app.className = ""; document.body.classList.remove("app"); navEl.hidden = true;
   app.replaceChildren(screen("dark", h("div", { className: "mid" }, mascot("big"), h("h1", { className: "sh" }, "Une seconde, es-tu humain ?"), box, msg)));
   let tries = 0, id;
   const wait = () => {
@@ -1059,7 +1077,11 @@ function showStreak() {
 
 
 /* ───────── routage ───────── */
-const swap = fn => (document.startViewTransition && !reduced ? document.startViewTransition(fn) : fn());
+const swap = fn => {
+  fn();
+  if (!reduced) app.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.22,1,.36,1)" });
+};
+let navTok = 0;
 const go = async path => { history.pushState(null, "", path); await start(); };
 const AUTHED = ["accueil", "boite", "classement", "reglages", "perso"], LEGACY = ["jouer", "messages", "amis", "groupes", "groupe", "profil"];
 
@@ -1089,11 +1111,14 @@ async function start() {
 
     const V = p.startsWith("/@") ? () => views.profile(decodeURIComponent(p.slice(2)))
       : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, accueil: views.accueil, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), classement: views.classement, reglages: views.settings, perso: views.perso, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits }[s0] || views.splash;
-    const view = await V(), list = (Array.isArray(view) ? view : [view]).filter(Boolean);
+    const tok = ++navTok, slow = setTimeout(() => app.classList.add("loading"), 140);   // la page grisonne un peu si le chargement traîne
+    let view; try { view = await V(); } finally { clearTimeout(slow); app.classList.remove("loading"); }
+    if (tok !== navTok) return;                                                         // une navigation plus récente a pris le relais
+    const list = (Array.isArray(view) ? view : [view]).filter(Boolean);
     const same = shownPath === p, y = scrollY; shownPath = p;
     (same ? fn => fn() : swap)(() => {
       const shell = authed || subShell;
-      if (shell && !(s0 === "boite" && seg[1])) list.push(nav());                         // la barre du bas, sauf dans un message ouvert
+      syncNav(shell && !(s0 === "boite" && seg[1]));                                      // barre du bas : sauf dans un message ouvert
       document.body.classList.toggle("app", shell);
       $("#nav").replaceChildren(...(cfg.user ? [] : [link("Connexion", "/connexion", "btn")]));
       app.className = shell ? "appmain" : p.startsWith("/@") ? "narrow" : "page";
@@ -1102,7 +1127,7 @@ async function start() {
     });
   } catch (e) {
     cfg = null;
-    swap(() => { app.className = "page"; document.body.classList.remove("app"); app.replaceChildren(card(e.message, btn("Réessayer", start, "pillbtn pri"))); });
+    swap(() => { navEl.hidden = true; app.className = "page"; document.body.classList.remove("app"); app.replaceChildren(card(e.message, btn("Réessayer", start, "pillbtn pri"))); });
   }
 }
 

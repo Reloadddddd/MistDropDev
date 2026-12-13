@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import { seal, open, openRows } from "../lib/crypt.js";
 
 /* ───────── constantes ───────── */
 const PROMPT = "Écris-moi de façon anonyme";
@@ -151,7 +152,7 @@ async function api(req, env, path) {
     // un expéditeur bloqué reçoit la même réponse de succès : il ne sait pas qu'il est bloqué
     if (!await query("SELECT 1 FROM blocks WHERE uid=$1 AND sender=$2", target.id, ip).one())
       await batch([
-        query("INSERT INTO msgs(uid,text,sender,at) VALUES($1,$2,$3,$4)", target.id, text, ip, now()),
+        query("INSERT INTO msgs(uid,text,sender,at) VALUES($1,$2,$3,$4)", target.id, await seal(text, "msg:" + target.id), ip, now()),
         query("UPDATE users SET received=COALESCE(received,0)+1 WHERE id=$1", target.id),
         query("INSERT INTO rcv VALUES($1,$2,$3)", target.id, ip, now()),
       ]);
@@ -164,7 +165,7 @@ async function api(req, env, path) {
 
   if (path === "logout" && method === "POST") { await query("DELETE FROM sessions WHERE token=$1", await sha(jar.s)).run(); return logout(); }
 
-  if (path === "inbox") return json(await query("SELECT id,text,at,fav,arch,seen FROM msgs WHERE uid=$1 ORDER BY id DESC LIMIT 200", user.id).all());
+  if (path === "inbox") return json(await openRows(await query("SELECT id,text,at,fav,arch,seen FROM msgs WHERE uid=$1 ORDER BY id DESC LIMIT 200", user.id).all(), () => "msg:" + user.id));
 
   if (kind === "msg") {
     const msg = await query("SELECT * FROM msgs WHERE id=$1 AND uid=$2", Math.min(parseInt(arg, 10) || 0, 2147483647), user.id).one();
@@ -172,7 +173,7 @@ async function api(req, env, path) {
     if (method === "DELETE") await query("DELETE FROM msgs WHERE id=$1", msg.id).run();
     else if (method === "POST" && action === "report") {
       await batch([
-        query("INSERT INTO reports(uid,text,sender,at) VALUES($1,$2,$3,$4)", user.id, msg.text, msg.sender, now()),
+        query("INSERT INTO reports(uid,text,sender,at) VALUES($1,$2,$3,$4)", user.id, await seal(await open(msg.text, "msg:" + user.id), "rep:" + user.id), msg.sender, now()),
         query("INSERT INTO blocks VALUES($1,$2) ON CONFLICT DO NOTHING", user.id, msg.sender),
         query("DELETE FROM msgs WHERE id=$1", msg.id),
       ]);
@@ -234,7 +235,7 @@ async function api(req, env, path) {
   }
 
   /* données du compte */
-  if (path === "export") return json({ pseudo: user.pseudo, styles: await stylesOf(user.id), messages: await query("SELECT text,at FROM msgs WHERE uid=$1 ORDER BY id", user.id).all() });
+  if (path === "export") return json({ pseudo: user.pseudo, styles: await stylesOf(user.id), messages: await openRows(await query("SELECT text,at FROM msgs WHERE uid=$1 ORDER BY id", user.id).all(), () => "msg:" + user.id) });
   if (path === "account" && method === "DELETE") {
     await limit("del" + user.id, 5, 900);
     if (await pbkdf(str(body.password, 10, 128), user.salt) !== user.hash) throw new Fail("Mot de passe incorrect.");
@@ -248,7 +249,7 @@ async function api(req, env, path) {
 async function handle(req) {
   const env = process.env, path = new URL(req.url, "http://x").searchParams.get("p") || "";
   try {
-    if (!env.APP_SECRET || !env.DATABASE_URL || !env.TURNSTILE_SECRET) throw new Error("Variables d’environnement manquantes");
+    if (!env.APP_SECRET || !env.DATABASE_URL || !env.TURNSTILE_SECRET || !env.MSG_KEY) throw new Error("Variables d’environnement manquantes");
     sql ||= neon(env.DATABASE_URL);
 
     if (path === "cron") {
