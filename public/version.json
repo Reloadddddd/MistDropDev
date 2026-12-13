@@ -1,6 +1,12 @@
 {
-  "v": "2026.12.13-31",
+  "v": "2026.12.13-32",
   "releases": [
+    {
+      "v": "2026.12.13-32",
+      "notes": [
+        "Nouvel accueil façon portefeuille, tout en bleu"
+      ]
+    },
     {
       "v": "2026.12.13-31",
       "notes": [

@@ -15,10 +15,11 @@ const profileHead = p => h("section", { className: "card phero" }, avatar(p, "xl
 const PAGES = {
   top(shell, page) {
     const logo = document.querySelector("header .logo span");
-    logo.textContent = shell ? TITLES[page] || "MistDrop" : "MistDrop";
+    logo.replaceChildren("Mist", h("b", {}, "Drop"));
     if (!shell || !cfg.user) return;
     const box = h("a", { href: "/moi", ariaLabel: "Mon profil" }, avatar(mine || cfg.user));
-    document.querySelector("#nav").replaceChildren(box);
+    const n = cfg.user.unread || 0;
+    document.querySelector("#nav").replaceChildren(h("a", { href: "/boite", className: "bell", ariaLabel: "Notifications" }, ico(ICONS.bell), n ? h("i", {}, n > 9 ? "9+" : String(n)) : null), box);
     if (mine?.pseudo !== cfg.user.pseudo) api("u/" + cfg.user.pseudo).then(p => { mine = p; box.replaceChildren(avatar(p)); }).catch(() => { });
   },
   recent(list) {
@@ -31,7 +32,7 @@ const PAGES = {
       box.replaceChildren(...(rows.length ? rows : [h("p", { className: "muted pad" }, out ? "Les messages envoyés depuis cet appareil apparaîtront ici." : "Aucun message pour l’instant.")]));
     };
     show(false);
-    return h("section", { className: "recent" }, tabs, box);
+    return h("section", { className: "recent" }, h("div", { className: "rhead" }, h("h2", {}, "Messages"), link("Voir tout", "/boite", "vall"), tabs), box);
   },
   logSent(to, text) {
     if (!cfg.user) return;

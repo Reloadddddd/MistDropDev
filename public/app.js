@@ -315,7 +315,7 @@ const IMG_THEMES = {
   custom: { name: "Perso", bg: ["#000"], pill: "rgba(0,0,0,.3)", ink: "#fff", foot: "#fff" },
   night: { name: "Sombre", bg: ["#0d0c12"], pill: "#1c1a25", ink: "#f1eff7", foot: "#8b8898" },
   light: { name: "Clair", bg: ["#f3f3f7"], pill: "#ffffff", ink: "#15151b", foot: "#6c6a78" },
-  aurora: { name: "Aurore", bg: ["#2a1752", "#7c3aed", "#ff7a3d"], pill: "rgba(255,255,255,.2)", ink: "#ffffff", foot: "rgba(255,255,255,.85)" },
+  aurora: { name: "Aurore", bg: ["#2a1752", "#2563eb", "#ff7a3d"], pill: "rgba(255,255,255,.2)", ink: "#ffffff", foot: "rgba(255,255,255,.85)" },
   net: { name: "Couleur", bg: null, pill: "rgba(0,0,0,.3)", ink: "#ffffff", foot: "rgba(255,255,255,.9)" },
 };
 
@@ -434,7 +434,7 @@ const shrink = async file => {
   c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", .82);
 };
 
-const PRESETS = [["Aurore", "#2a1752", "#ff7a3d", "#d8c9ff"], ["Violet", "#12051f", "#a21caf", "#f0abfc"], ["Océan", "#03254c", "#2ec4e6", "#bfe3ff"], ["Bonbon", "#ff5c93", "#ffc4d9", "#ffe2a8"], ["Forêt", "#0b3d2e", "#7bd88f", "#c0f0d8"], ["Nuit", "#050507", "#2b2742", "#8b5cf6"], ["Feu", "#7a0c0c", "#ffb000", "#ffe2a8"], ["Mono", "#000000", "#555560", "#ffffff"]];
+const PRESETS = [["Aurore", "#2a1752", "#ff7a3d", "#d8c9ff"], ["Violet", "#12051f", "#a21caf", "#f0abfc"], ["Océan", "#03254c", "#2ec4e6", "#bfe3ff"], ["Bonbon", "#ff5c93", "#ffc4d9", "#ffe2a8"], ["Forêt", "#0b3d2e", "#7bd88f", "#c0f0d8"], ["Nuit", "#050507", "#2b2742", "#2f8cf0"], ["Feu", "#7a0c0c", "#ffb000", "#ffe2a8"], ["Mono", "#000000", "#555560", "#ffffff"]];
 
 function studio() {
   let P = custom(), tab = "presets", mine = [], busy = false, dirty = false, saveT;
@@ -620,7 +620,7 @@ const head = (t, sub) => h("header", { className: "top" }, cfg?.user ? iconLink(
 
 const av = (u, cls = "") => h("span", { className: "av " + cls }, (u.pseudo || "?")[0].toUpperCase());
 
-const TABS = [["accueil", "/accueil", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["classement", "/classement", ICONS.trophy, "Classement"], ["moi", "/moi", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', "Profil"], ["reglages", "/reglages", ICONS.set, "Réglages"]];
+const TABS = [["accueil", "/accueil", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["classement", "/classement", ICONS.trophy, "Classement"], ["reglages", "/reglages", ICONS.set, "Réglages"]];
 const SUB = ["perso", "dons", "aide", "confidentialite", "credits", "telecharger"];
 const navKey = () => { const s = location.pathname.split("/")[1]; return SUB.includes(s) ? "reglages" : s; };
 const navEl = h("nav", { id: "dock-nav", className: "dock", ariaLabel: "Navigation principale", hidden: true });
@@ -629,6 +629,7 @@ TABS.forEach(([k, href, ic, label]) => {
   const a = h("a", { href, className: "ni", ariaLabel: label, title: label, onclick: () => { if (k === "boite") tab = "all"; } }, ico(ic), h("span", { className: "nl" }, label));
   a.dataset.k = k; navEl.append(a);
 });
+navEl.insertBefore(h("button", { type: "button", className: "fab", ariaLabel: "Partager mon lien", onclick: act(() => openShare(pf())) }, ico(ICONS.share)), navEl.querySelector('[data-k="classement"]'));
 document.body.append(navEl);
 const syncNav = (show = !navEl.hidden) => {
   navEl.hidden = !show;
@@ -783,24 +784,21 @@ const views = {
     const rankSub = h("small", {}, meC ? meText(meC.d) : "\u00a0"); loadMe().then(m => { rankSub.textContent = meText(m); });
     const canAlert = pushOK() && !!cfg.vapid && Notification.permission === "default";
     return [
-      h("header", { className: "htop" }, mascot("sm"), iconLink(ICONS.set, "/reglages", "Réglages")),
-      h("h1", { className: "greet" }, hr >= 18 || hr < 5 ? "Bonsoir" : "Bonjour", h("b", {}, "@" + u.pseudo)),
       u.open ? null : h("a", { href: "/reglages", className: "warn" }, "Ta boîte est fermée. Touche ici pour la rouvrir."),
-      h("section", { className: "card hero" },
-        h("a", { href: "/boite", className: "tally", ariaLabel: "Ouvrir ma boîte", onclick: () => { tab = "all"; } },
-          h("div", { className: "tally-top" }, h("span", {}, "Messages reçus"), u.unread ? h("span", { className: "pop" }, u.unread + (u.unread > 1 ? " non lus" : " non lu")) : null),
-          h("div", { className: "tally-row" }, num, spark),
-          h("p", { className: "cap" }, total ? (today ? "+" + fmtN(today) + " aujourd’hui" : "Rien de nouveau aujourd’hui") : "Partage ton lien pour recevoir ton premier message.")),
-        h("div", { className: "linkrow" }, h("span", { className: "urltxt" }, myUrl().replace(/^https?:\/\//, "")),
-          h("button", { type: "button", className: "ib", ariaLabel: "Copier le lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy))),
-        pbtn("Partager mon lien", () => openShare(pf()), "pri", ICONS.share)),
+      h("section", { className: "wallet" },
+        h("a", { href: "/classement", className: "peek p1" }, h("span", {}, "Classement"), rankSub),
+        h("button", { type: "button", className: "peek p2", onclick: act(showStreak) }, h("span", {}, "Série"), h("small", {}, streak + (streak > 1 ? " jours" : " jour"))),
+        h("div", { className: "balance notch" },
+          h("div", { className: "bhead" }, h("span", {}, "Ma boîte MistDrop"), h("button", { type: "button", ariaLabel: "Actualiser", onclick: act(start) }, "⟳")),
+          h("button", { type: "button", className: "bpill", onclick: act(() => copy(myUrl())) }, "@" + u.pseudo, ico(ICONS.copy)),
+          h("small", {}, "Messages reçus"),
+          h("a", { href: "/boite", className: "bnum", onclick: () => { tab = "all"; } }, num, u.unread ? h("em", { className: "pop" }, u.unread + " non lu" + (u.unread > 1 ? "s" : "")) : null),
+          h("small", {}, today ? "+" + fmtN(today) + " aujourd’hui" : "Rien de nouveau aujourd’hui"), spark)),
+      h("div", { className: "acts" },
+        ...[["↗", "Partager", () => openShare(pf())], ["↓", "Boîte", () => { tab = "all"; return go("/boite"); }], ["+", "Story", () => go("/perso")]].map(([sym, label, fn]) =>
+          h("button", { type: "button", onclick: act(fn) }, h("i", {}, sym), h("span", { className: "notch" }, label)))),
+      h("button", { type: "button", className: "card rowcard ask-q", onclick: act(openQuestion) }, SI(ICONS.edit), h("span", { className: "sl" }, "Ta question", h("small", {}, qText())), ico(ICONS.right, "chev")),
       PAGES.recent(list),
-      h("div", { className: "bento" },
-        h("button", { type: "button", className: "tile tall", onclick: act(openQuestion) }, h("small", {}, "Ta question"), h("span", { className: "q" }, qText()), h("span", { className: "go" }, ico(ICONS.edit))),
-        h("a", { href: "/boite", className: "tile", onclick: () => { tab = "unread"; } }, h("small", {}, "Non lus"), h("b", { className: "big" }, fmtN(u.unread))),
-        h("button", { type: "button", className: "tile", onclick: act(showStreak) }, h("small", {}, "Série"), h("b", { className: "big flame" }, ico(ICONS.flame), String(streak)))),
-      h("a", { href: "/classement", className: "card rowcard" }, SI(ICONS.trophy),
-        h("span", { className: "sl" }, "Classement", rankSub), ico(ICONS.right, "chev")),
       canAlert ? pbtn("Être prévenu quand quelqu’un m’écrit", async () => {
         store.set("alerts", "1"); await pushOn();
         pushFor = cfg.user.pseudo; toast("Alertes activées"); await start();
@@ -1141,7 +1139,7 @@ function unavailableProfile(pseudo, status) {
       cfg?.user ? link("Retour à l’accueil", "/accueil", "ghost") : link("J’ai déjà un compte", "/connexion", "ghost")));
 }
 
-const FLAME = '<svg viewBox="0 0 120 140" aria-hidden="true"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0abfc"/><stop offset=".55" stop-color="#c026d3"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs><path fill="url(#fg)" d="M58 4c6 26 46 46 46 84 0 28-20 48-45 48S14 117 14 90c0-18 9-32 20-42 1 13 7 20 14 22C40 44 46 22 58 4z"/><path fill="#fae8ff" opacity=".85" d="M60 68c4 16 22 24 22 44 0 13-10 21-22 21s-22-8-22-21c0-12 8-18 12-27 2 7 5 10 9 11-3-10-2-19 1-28z"/></svg>';
+const FLAME = '<svg viewBox="0 0 120 140" aria-hidden="true"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0abfc"/><stop offset=".55" stop-color="#c026d3"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs><path fill="url(#fg)" d="M58 4c6 26 46 46 46 84 0 28-20 48-45 48S14 117 14 90c0-18 9-32 20-42 1 13 7 20 14 22C40 44 46 22 58 4z"/><path fill="#fae8ff" opacity=".85" d="M60 68c4 16 22 24 22 44 0 13-10 21-22 21s-22-8-22-21c0-12 8-18 12-27 2 7 5 10 9 11-3-10-2-19 1-28z"/></svg>';
 function showStreak() {
   const n = touchStreak(), done = (n - 1) % 7 + 1, first = n - done;
   store.set("seenStreak", new Date().toDateString());
