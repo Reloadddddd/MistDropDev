@@ -1,6 +1,14 @@
 {
-  "v": "2026.12.13-24",
+  "v": "2026.12.13-25",
   "releases": [
+    {
+      "v": "2026.12.13-25",
+      "notes": [
+        "Mot de passe oublié : code de récupération donné à la création du compte",
+        "Écrans d’inscription et de connexion ajustés à la taille du téléphone",
+        "Navigation plus fluide sur mobile"
+      ]
+    },
     {
       "v": "2026.12.13-24",
       "notes": [

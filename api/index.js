@@ -7,7 +7,7 @@ const DAY = 86400, SESSION_TTL = 7 * DAY, GATE_TTL = 12 * 3600;
 const RANGES = { week: 7 * DAY, month: 30 * DAY, all: 0 };
 const ITER = 600000;                                                 // tours PBKDF2 (mots de passe)
 const RESERVED = new Set(["admin", "administrator", "root", "support", "moderateur", "moderator", "mistdrop", "officiel", "official", "system", "api", "null", "undefined",
-  "accueil", "boite", "classement", "reglages", "perso", "telecharger", "dons", "aide", "confidentialite", "credits", "connexion", "inscription", "age", "plateforme", "pseudo", "motdepasse"]);
+  "accueil", "boite", "classement", "reglages", "perso", "telecharger", "dons", "aide", "confidentialite", "credits", "connexion", "inscription", "recuperation", "age", "plateforme", "pseudo", "motdepasse"]);
 
 /* ───────── base de données ───────── */
 let sql;
@@ -33,6 +33,11 @@ const json = (data, status = 200, setCookie) => new Response(JSON.stringify(data
   headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...(setCookie && { "Set-Cookie": setCookie }) },
 });
 const parseCookies = header => Object.fromEntries(header.split(";").map(c => c.trim()).filter(Boolean).map(c => { const i = c.indexOf("="); return [c.slice(0, i), c.slice(i + 1)]; }));
+
+/* code de récupération : 16 caractères sans lettres ambiguës (80 bits), seul son empreinte est gardée */
+const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const newCode = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => ALPHA[x % 32]).join("").match(/.{4}/g).join("-");
+const normCode = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /* comparaison en temps constant (évite de deviner un secret par le temps de réponse) */
 const same = (a, b) => {
@@ -142,7 +147,7 @@ async function api(req, env, path) {
     await captcha(body.captcha, env, clientIp, req.headers.get("host"));
     const pseudo = str(body.pseudo, 3, 20).toLowerCase(), password = str(body.password, 10, 128);
     if (!/^[a-z0-9_]+$/.test(pseudo)) throw new Fail("Pseudo : lettres, chiffres et _ uniquement.");
-    let u = await query("SELECT * FROM users WHERE pseudo=$1", pseudo).one();
+    let u = await query("SELECT * FROM users WHERE pseudo=$1", pseudo).one(), recovery;
     if (path === "register") {
       await limit("reg" + ip, 5, 3600);
       if (body.age !== true) throw new Fail("Tu dois avoir 15 ans ou plus.");
@@ -150,7 +155,8 @@ async function api(req, env, path) {
       if (password.toLowerCase() === pseudo) throw new Fail("Le mot de passe ne doit pas être ton pseudo.");
       if (u) throw new Fail("Ce pseudo est déjà pris.");
       const salt = rand();
-      try { u = await query("INSERT INTO users(pseudo,hash,salt,created) VALUES($1,$2,$3,$4) RETURNING *", pseudo, await pbkdf(password, salt), salt, now()).one(); }
+      recovery = newCode();
+      try { u = await query("INSERT INTO users(pseudo,hash,salt,rec,created) VALUES($1,$2,$3,$4,$5) RETURNING *", pseudo, await pbkdf(password, salt), salt, await hmac("rec:" + normCode(recovery), env.APP_SECRET), now()).one(); }
       catch (e) { if (e.code === "23505") throw new Fail("Ce pseudo est déjà pris."); throw e; }   // deux inscriptions en même temps
     } else {
       await limit("login" + pseudo + ip, 5, 900);
@@ -162,7 +168,26 @@ async function api(req, env, path) {
       query("DELETE FROM sessions WHERE uid=$1 AND (exp<$2 OR token NOT IN (SELECT token FROM sessions WHERE uid=$1 AND exp>=$2 ORDER BY exp DESC LIMIT 9))", u.id, now()),
       query("INSERT INTO sessions VALUES($1,$2,$3)", await sha(token), u.id, now() + SESSION_TTL),
     ]);
-    return json({ ok: 1 }, 200, cookie("s", token, SESSION_TTL));
+    return json({ ok: 1, recovery }, 200, cookie("s", token, SESSION_TTL));
+  }
+
+  /* mot de passe oublié : pseudo + code de récupération + CAPTCHA, puis le code est renouvelé */
+  if (path === "recover" && method === "POST") {
+    await limit("rec" + ip, 8, 900);
+    await captcha(body.captcha, env, clientIp, req.headers.get("host"));
+    const pseudo = str(body.pseudo, 3, 20).toLowerCase(), next = str(body.password, 10, 128), code = normCode(str(body.code, 8, 40));
+    await limit("recu" + pseudo, 10, 3600);
+    const u = await query("SELECT * FROM users WHERE pseudo=$1", pseudo).one();
+    const good = same(await hmac("rec:" + code, env.APP_SECRET), u?.rec || "none");
+    if (!u || !u.rec || !good) throw new Fail("Pseudo ou code de récupération incorrect.", 401);
+    if (next.toLowerCase() === pseudo) throw new Fail("Le mot de passe ne doit pas être ton pseudo.");
+    const salt = rand(), recovery = newCode(), token = rand();
+    await batch([
+      query("UPDATE users SET hash=$1, salt=$2, rec=$3 WHERE id=$4", await pbkdf(next, salt), salt, await hmac("rec:" + normCode(recovery), env.APP_SECRET), u.id),
+      query("DELETE FROM sessions WHERE uid=$1", u.id),
+      query("INSERT INTO sessions VALUES($1,$2,$3)", await sha(token), u.id, now() + SESSION_TTL),
+    ]);
+    return json({ ok: 1, recovery }, 200, cookie("s", token, SESSION_TTL));
   }
 
   /* page publique d'un membre + envoi d'un message anonyme */
@@ -240,6 +265,13 @@ async function api(req, env, path) {
   if (path === "settings" && method === "POST") {
     await query("UPDATE users SET open=$1, words=$2 WHERE id=$3", body.open ? 1 : 0, str(body.words, 0, 300), user.id).run();
     return json({ ok: 1 });
+  }
+  if (path === "recovery" && method === "POST") {
+    await limit("recgen" + user.id, 5, 900);
+    if (!same(await pbkdf(str(body.password, 10, 128), user.salt), user.hash)) throw new Fail("Mot de passe incorrect.");
+    const recovery = newCode();
+    await query("UPDATE users SET rec=$1 WHERE id=$2", await hmac("rec:" + normCode(recovery), env.APP_SECRET), user.id).run();
+    return json({ ok: 1, recovery });
   }
   if (path === "password" && method === "POST") {
     await limit("pw" + user.id, 5, 900);

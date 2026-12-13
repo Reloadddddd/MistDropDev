@@ -308,3 +308,50 @@ input[type=color]{width:48px;height:48px;border:0;border-radius:50%;padding:0;ba
 @media(max-width:360px){.tally-n{font-size:54px}.greet{font-size:30px}.ni{width:50px;height:50px}}
 /* CAPTCHA dans les formulaires */
 .cf{display:flex;justify-content:center;align-items:center;min-height:65px}
+
+/* ───────── code de récupération ───────── */
+.rbox{display:flex;flex-direction:column;gap:14px;align-items:stretch;width:100%}
+.rcode{font:600 22px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;text-align:center;padding:18px 10px;border-radius:22px;background:var(--s1);border:1px dashed var(--acc);color:var(--acc);user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}
+.rbig{color:var(--acc)}.rbig .ico,.rbig svg{width:44px;height:44px}.rbig{width:44px;height:44px}
+.rck{display:flex;align-items:center;gap:12px;font-weight:500;cursor:pointer;padding:6px 4px}
+.rck input{width:22px;height:22px;accent-color:var(--acc);flex:none}
+
+/* ───────── mobile : fluide, sans défilement inutile ───────── */
+html{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+button,a,.chip,.srow,.opt,.tile,.ni{touch-action:manipulation}
+input:not([type=checkbox]):not([type=range]):not([type=color]):not([type=file]),textarea{font-size:16px}   /* évite le zoom automatique d'iOS */
+.srow,.irow{content-visibility:auto;contain-intrinsic-size:auto 64px}
+.dock{will-change:transform}
+
+/* écrans d'inscription / connexion : exactement la hauteur de l'écran, bouton collé en bas */
+.screen{min-height:0;flex:1}
+body.step>header,body.step>footer{display:none}
+body.step main.page{margin-block:0}
+body.step .inner{padding:calc(env(safe-area-inset-top) + 12px) 0 calc(env(safe-area-inset-bottom) + 16px)}
+body:not(.app):not(.step)>footer{padding:12px 0 calc(env(safe-area-inset-bottom) + 14px);font-size:12px;line-height:1.7}
+body:not(.app):not(.step)>header{padding-top:calc(env(safe-area-inset-top) + 10px)}
+body:not(.app):not(.step) main.page,body:not(.app):not(.step) main.narrow{margin-block:8px 0}
+
+/* petits écrans : tout rentre sans scroller */
+@media(max-height:760px){
+  .inner{gap:14px}
+  .sh{font-size:27px}
+  .mascot.big{width:84px;height:84px}
+  .pill{height:52px}
+  .white,.ghost,.dlbtn{min-height:52px}
+  .hero3{gap:14px;margin-top:0}.hero3 .stk{max-width:250px}
+  .word{font-size:38px}
+  .opt{padding:13px 16px}
+  .fs{gap:10px}
+  .mid{gap:12px}
+  .rcode{font-size:19px;padding:14px 8px}
+}
+@media(max-height:640px){
+  .hero3 .stk{display:none}
+  .sh{font-size:24px}
+  .tag{margin-bottom:6px}
+}
+
+/* page d'envoi d'un message : le formulaire tient dans l'écran */
+.sf textarea{min-height:92px;max-height:30dvh;resize:none}
+@media(max-height:700px){.sf textarea{min-height:76px}}

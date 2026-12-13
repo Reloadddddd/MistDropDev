@@ -247,7 +247,7 @@ async function api(path, method = "GET", body) {
   const d = await rawApi(path, method, body);
   if (method !== "GET") {
     cache.clear(); rankC.clear(); meC = null;
-    if (/^(register|login|logout|password|account)$/.test(path)) cfg = null;                 // l'état de connexion change
+    if (/^(register|login|recover|logout|password|account)$/.test(path)) cfg = null;                 // l'état de connexion change
     else if (path.startsWith("msg/")) rawApi("config").then(c => { cfg = c; noteUnread(c); refreshNav(); }).catch(() => { });
   }
   return d;
@@ -726,9 +726,10 @@ const views = {
     const f = h("form", { className: "fs", onsubmit: act(async () => {
       if (inp.value.length < 10) throw new Error("10 caractères minimum.");
       const captcha = cap.token();
-      try { await api("register", "POST", { pseudo: ob.pseudo, password: inp.value, age: true, captcha }); }
+      let r;
+      try { r = await api("register", "POST", { pseudo: ob.pseudo, password: inp.value, age: true, captcha }); }
       catch (e) { cap.reset(); if (/pseudo/i.test(e.message)) { toast(e.message); return go("/pseudo"); } throw e; }
-      ob.pseudo = ""; await go("/accueil");
+      ob.pseudo = ""; app.replaceChildren(recoveryScreen(r.recovery));
     }) }, lab, cap.box, b, hint);
     setTimeout(() => inp.focus(), 50);
     return screen("dark", back(), prog(4), h("h1", { className: "sh" }, "Crée un mot de passe"), f);
@@ -737,9 +738,24 @@ const views = {
   login() {
     const [l1, i1] = pillInput("pseudo", "pseudo", "text", "@"), [l2, i2] = pillInput("password", "mot de passe", "password"), b = nextBtn("Me connecter"), cap = captchaBox();
     const chk = () => { b.disabled = !(i1.value && i2.value); }; i1.oninput = chk; i2.oninput = chk;
-    const f = h("form", { className: "fs", onsubmit: act(async () => { const captcha = cap.token(); try { await api("login", "POST", { pseudo: i1.value.trim(), password: i2.value, captcha }); } catch (e) { cap.reset(); throw e; } await go("/accueil"); }) }, l1, l2, cap.box, b, link("Créer un compte", "/age", "ghost"));
+    const f = h("form", { className: "fs", onsubmit: act(async () => { const captcha = cap.token(); try { await api("login", "POST", { pseudo: i1.value.trim(), password: i2.value, captcha }); } catch (e) { cap.reset(); throw e; } await go("/accueil"); }) }, l1, l2, cap.box, b, link("Créer un compte", "/age", "ghost"), h("p", { className: "hint" }, link("Mot de passe oublié ?", "/recuperation", "u")));
     setTimeout(() => i1.focus(), 50);
     return screen("dark", back(), h("h1", { className: "sh" }, "Content de te revoir"), f);
+  },
+
+  recover() {
+    const [l0, i0] = pillInput("pseudo", "pseudo", "text", "@"), [l1, i1] = pillInput("code", "code de récupération", "text"), [l2, i2] = pillInput("password", "nouveau mot de passe", "password");
+    const b = nextBtn("Réinitialiser"), cap = captchaBox();
+    i1.autocomplete = "off"; i1.autocapitalize = "characters"; i1.spellcheck = false; i2.autocomplete = "new-password";
+    const chk = () => { b.disabled = !(i0.value.trim().length >= 3 && i1.value.replace(/[^a-z0-9]/gi, "").length >= 16 && i2.value.length >= 10); };
+    i0.oninput = () => { i0.value = i0.value.toLowerCase().replace(/\s/g, ""); chk(); }; i1.oninput = chk; i2.oninput = chk;
+    const f = h("form", { className: "fs", onsubmit: act(async () => {
+      const captcha = cap.token(); let r;
+      try { r = await api("recover", "POST", { pseudo: i0.value.trim(), code: i1.value, password: i2.value, captcha }); } catch (e) { cap.reset(); throw e; }
+      app.replaceChildren(recoveryScreen(r.recovery));
+    }) }, l0, l1, l2, cap.box, b, h("p", { className: "hint" }, "Le code t’a été montré à la création du compte. Tu as perdu le code et le mot de passe ? Le compte ne peut pas être récupéré."));
+    setTimeout(() => i0.focus(), 50);
+    return screen("dark", back(), h("h1", { className: "sh" }, "Mot de passe oublié"), f);
   },
 
   async accueil() {
@@ -880,6 +896,7 @@ const views = {
     const nWords = u.words.split(",").filter(x => x.trim()).length;
     const wordsPanel = mini([words], "Enregistrer", async d => { await save({ words: d.words }); toast("Enregistré"); });
     const pwPanel = mini([field("old", "Ancien mot de passe"), field("password", "Nouveau mot de passe (10 caractères min.)")], "Changer le mot de passe", async d => { await api("password", "POST", d); await go("/connexion"); }, "soft");
+    const recOut = h("div"), recPanel = h("div", {}, mini([h("p", { className: "muted" }, "Génère un nouveau code : l’ancien ne marchera plus."), field("password", "Mot de passe")], "Générer un code", async d => { const r = await api("recovery", "POST", d); recOut.replaceChildren(codeView(r.recovery)); }, "soft"), recOut);
     const delPanel = mini([h("p", { className: "muted" }, "Tous tes messages seront supprimés définitivement."), field("password", "Mot de passe")], "Supprimer mon compte", async d => { await api("account", "DELETE", d); await go("/"); }, "soft danger");
 
     return [tabHead("Réglages", "@" + u.pseudo),
@@ -896,6 +913,7 @@ const views = {
       blk("Ma story", lst(lrow(ICONS.palette, "Personnaliser ma story", "Couleurs, photo et polices", "/perso"))),
       blk("Compte", lst(
         open(ICONS.lock, "Mot de passe", null, pwPanel),
+        open(ICONS.shield, "Code de récupération", null, recPanel),
         row(ICONS.down, "Exporter mes données", null, async () => download(new Blob([JSON.stringify(await api("export"), null, 2)]), "mes-donnees.json")),
         row(ICONS.left, "Me déconnecter", null, async () => { await api("logout", "POST"); await go("/"); }),
         open(ICONS.trash, "Supprimer mon compte", null, delPanel, "danger"))),
@@ -1075,6 +1093,19 @@ function captchaBox() {
   };
 }
 
+/* code de récupération : affiché une seule fois, à noter */
+const codeView = code => h("div", { className: "rbox" },
+  h("div", { className: "rcode" }, code),
+  h("p", { className: "hint" }, "Note-le ou fais une capture d’écran. Il sert à retrouver ton compte si tu oublies ton mot de passe, et ne sera plus affiché."),
+  btn("Copier le code", async () => { await navigator.clipboard.writeText(code); toast("Code copié"); }, "pillbtn soft"));
+function recoveryScreen(code) {
+  const ck = h("input", { type: "checkbox", id: "rk" }), next = h("button", { className: "white", disabled: true }, "Continuer");
+  ck.onchange = () => { next.disabled = !ck.checked; };
+  next.onclick = act(() => go("/accueil"));
+  return screen("dark", h("div", { className: "mid" }, ico(ICONS.shield, "rbig"), h("h1", { className: "sh" }, "Ton code de récupération"), codeView(code)),
+    h("div", { className: "bot" }, h("label", { className: "rck", htmlFor: "rk" }, ck, "J’ai noté mon code"), next));
+}
+
 /* ───────── écran de série ───────── */
 const FLAME = '<svg viewBox="0 0 120 140" aria-hidden="true"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0abfc"/><stop offset=".55" stop-color="#c026d3"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs><path fill="url(#fg)" d="M58 4c6 26 46 46 46 84 0 28-20 48-45 48S14 117 14 90c0-18 9-32 20-42 1 13 7 20 14 22C40 44 46 22 58 4z"/><path fill="#fae8ff" opacity=".85" d="M60 68c4 16 22 24 22 44 0 13-10 21-22 21s-22-8-22-21c0-12 8-18 12-27 2 7 5 10 9 11-3-10-2-19 1-28z"/></svg>';
 function showStreak() {
@@ -1117,7 +1148,7 @@ async function start() {
     }
     const p = location.pathname, seg = p.split("/").filter(Boolean), s0 = seg[0] || "";
     if (LEGACY.includes(s0)) { history.replaceState(null, "", cfg.user ? (s0 === "profil" ? "/reglages" : "/accueil") : "/"); return start(); }
-    const authed = AUTHED.includes(s0), steps = ["age", "plateforme", "pseudo", "motdepasse", "connexion", "inscription"].includes(s0);
+    const authed = AUTHED.includes(s0), steps = ["age", "plateforme", "pseudo", "motdepasse", "connexion", "inscription", "recuperation"].includes(s0);
     const subShell = !!cfg.user && ["credits", "dons", "aide", "confidentialite", "telecharger"].includes(s0);
     if (authed && !cfg.user) return go("/connexion");
     if (cfg.user && steps) return go("/accueil");
@@ -1127,7 +1158,7 @@ async function start() {
     if (s0 === "motdepasse" && !/^[a-z0-9_]{3,20}$/.test(ob.pseudo)) return go("/pseudo");
 
     const V = p.startsWith("/@") ? () => views.profile(decodeURIComponent(p.slice(2)))
-      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, accueil: views.accueil, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), classement: views.classement, reglages: views.settings, perso: views.perso, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits }[s0] || views.splash;
+      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, recuperation: views.recover, accueil: views.accueil, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), classement: views.classement, reglages: views.settings, perso: views.perso, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits }[s0] || views.splash;
     const tok = ++navTok, slow = setTimeout(() => app.classList.add("loading"), 140);   // la page grisonne un peu si le chargement traîne
     let view; try { view = await V(); } finally { clearTimeout(slow); app.classList.remove("loading"); }
     if (tok !== navTok) return;                                                         // une navigation plus récente a pris le relais
@@ -1136,7 +1167,7 @@ async function start() {
     (same ? fn => fn() : swap)(() => {
       const shell = authed || subShell;
       syncNav(shell && !(s0 === "boite" && seg[1]));                                      // barre du bas : sauf dans un message ouvert
-      document.body.classList.toggle("app", shell);
+      document.body.classList.toggle("app", shell); document.body.classList.toggle("step", steps);
       $("#nav").replaceChildren(...(cfg.user ? [] : [link("Connexion", "/connexion", "btn")]));
       app.className = shell ? "appmain" : p.startsWith("/@") ? "narrow" : "page";
       app.replaceChildren(...list); scrollTo({ top: restoreY ?? (same ? y : 0), behavior: "instant" }); restoreY = null; saveState();
