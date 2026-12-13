@@ -60,7 +60,7 @@ button,.btn{font:inherit;font-weight:500;border:1px solid var(--line);border-rad
 button:hover,.btn:hover{background:#2a2a32}
 button:active,.btn:active{transform:scale(.97);transition-duration:.1s}
 button:disabled{opacity:.4;cursor:default;transform:none}
-.pillbtn{width:100%;padding:17px;font-size:15px;display:flex;justify-content:center;align-items:center;gap:10px;border-radius:99px}
+.pillbtn{text-decoration:none;width:100%;padding:17px;font-size:15px;display:flex;justify-content:center;align-items:center;gap:10px;border-radius:99px}
 .pri,.pri:hover{background:var(--acc);color:var(--acc-ink);border-color:transparent}.pri:hover{background:#cfbfff}
 .soft{background:var(--surf2)}
 .danger,.danger:hover{color:var(--red)}
@@ -258,3 +258,14 @@ html:active-view-transition main>*,html:active-view-transition .cols>*,html:acti
   .sh{margin-top:110px}
 }
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
+
+/* ───────── téléchargement ───────── */
+.getapp{flex-direction:row;align-items:center;gap:14px;text-decoration:none;transition:transform .4s var(--spring)}
+.getapp:hover{transform:translateY(-3px)}.getapp .stat-i{margin:0;flex:none}.getapp b{display:block}.getapp p{font-size:14px}.getapp .chev{margin-left:auto;color:var(--mut)}
+.sha{display:flex;flex-direction:column;gap:6px}.sha code{font:500 12px/1.5 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;padding:12px 14px;border-radius:16px;background:var(--bg);border:1px solid var(--line);color:var(--ink)}
+.checks{list-style:none;padding:0;display:flex;flex-direction:column;gap:12px}
+.checks li{display:flex;gap:12px;align-items:flex-start;color:var(--mut);font-size:14px}
+.checks .ico{flex:none;width:24px;height:24px;border-radius:50%;background:rgba(134,227,180,.14);color:var(--ok);display:grid;place-items:center}.checks .ico svg{width:14px;height:14px}
+.action:first-child .action-i{background:#fffc00;color:#111;border-color:transparent}
+.action:first-child:hover .action-i{background:#fff45c}
+@media(min-width:900px){.getapp{grid-column:1/-1}}

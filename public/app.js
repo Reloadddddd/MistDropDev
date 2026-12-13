@@ -1,16 +1,19 @@
 const $ = s => document.querySelector(s), app = $("#app");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const touch = matchMedia("(pointer: coarse)").matches;
+const native = window.MistDropApp;            // présent seulement dans l'app Android
+let installEvt;                                // invite d'installation du navigateur (PWA)
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; });
 
 /* ───────── contenu ───────── */
 const HEAD = "Question anonyme", QUESTION = "Écris-moi de façon anonyme";
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const COLORS = ["#d8c9ff", "#ffc4d9", "#bfe3ff", "#c0f0d8", "#ffe2a8", "#dcdce4"];
 const NET = {
-  snapchat: { name: "Snapchat", color: "#fff17a", app: "snapchat://", icon: '<path d="M12 3c3 0 4.5 2.2 4.5 5v2.5l2 .8c-.4 1-1.3 1.4-2.2 1.5.4 1 1.2 1.7 2.2 2-1 1-2.3 1-3.5 1.2-.6 1.1-1.6 1.2-3 3-1.4-1.8-2.4-1.9-3-3-1.2-.2-2.5-.2-3.5-1.2 1-.3 1.8-1 2.2-2-.9-.1-1.8-.5-2.2-1.5l2-.8V8c0-2.8 1.5-5 4.5-5z"/>' },
-  instagram: { name: "Instagram", color: "#ffc4d9", app: "instagram://story-camera", icon: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/>' },
-  whatsapp: { name: "WhatsApp", color: "#b4ecc9", app: "whatsapp://", web: u => "https://wa.me/?text=" + encodeURIComponent(u), icon: '<path d="M4 20l1.3-4.2A8 8 0 1 1 8.3 18.8z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 .8c-.8-.3-1.8-1.3-2.1-2.1l.8-1-1-2z" fill="currentColor" stroke="none"/>' },
-  x: { name: "X", color: "#dcdce4", web: u => "https://x.com/intent/post?text=" + encodeURIComponent(u), icon: '<path d="M5 4l14 16M19 4L5 20"/>' },
+  snapchat: { name: "Snapchat", pkg: "com.snapchat.android", color: "#fff17a", app: "snapchat://", icon: '<path d="M12 3c3 0 4.5 2.2 4.5 5v2.5l2 .8c-.4 1-1.3 1.4-2.2 1.5.4 1 1.2 1.7 2.2 2-1 1-2.3 1-3.5 1.2-.6 1.1-1.6 1.2-3 3-1.4-1.8-2.4-1.9-3-3-1.2-.2-2.5-.2-3.5-1.2 1-.3 1.8-1 2.2-2-.9-.1-1.8-.5-2.2-1.5l2-.8V8c0-2.8 1.5-5 4.5-5z"/>' },
+  instagram: { name: "Instagram", pkg: "com.instagram.android", color: "#ffc4d9", app: "instagram://story-camera", icon: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/>' },
+  whatsapp: { name: "WhatsApp", pkg: "com.whatsapp", color: "#b4ecc9", app: "whatsapp://", web: u => "https://wa.me/?text=" + encodeURIComponent(u), icon: '<path d="M4 20l1.3-4.2A8 8 0 1 1 8.3 18.8z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 .8c-.8-.3-1.8-1.3-2.1-2.1l.8-1-1-2z" fill="currentColor" stroke="none"/>' },
+  x: { name: "X", pkg: "com.twitter.android", color: "#dcdce4", web: u => "https://x.com/intent/post?text=" + encodeURIComponent(u), icon: '<path d="M5 4l14 16M19 4L5 20"/>' },
 };
 const ICONS = {
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
@@ -123,7 +126,9 @@ async function storyBlob({ head, body, color, url }) {
   x.fillStyle = "#8b8898"; x.font = "500 38px " + SANS; x.fillText("MistDrop", 540, 1820);
   return new Promise(r => c.toBlob(r, "image/png"));
 }
+const toB64 = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(",")[1]); f.readAsDataURL(blob); });
 const download = (blob, name = "mistdrop-story.png") => {
+  if (native) return blob.type === "image/png" ? toB64(blob).then(b => native.shareImage(b, "")) : blob.text().then(t => native.shareText(name, t));
   const a = h("a", { href: URL.createObjectURL(blob), download: name });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
@@ -135,6 +140,7 @@ async function shareStory(net, card) {
   const n = NET[net], url = myUrl();
   navigator.clipboard?.writeText(url).catch(() => { });
   const blob = await storyBlob({ ...card, url: url.replace(/^https?:\/\//, "") });
+  if (native) return void native.shareImage(await toB64(blob), n.pkg || "");   // app Android : ouvre directement le réseau choisi avec l'image
   const file = new File([blob], "mistdrop-story.png", { type: "image/png" });
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return; }
@@ -307,7 +313,8 @@ const views = {
           h("div", { className: "urlrow" }, h("span", { className: "urltxt" }, myUrl().replace(/^https?:\/\//, "")),
             h("button", { type: "button", className: "ib", ariaLabel: "Copier le lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy)))),
         h("div", { className: "stats" }, stat(u.unread, "non lus", ICONS.mail, "#ff7a3d", "/boite"), stat(week, "cette semaine", ICONS.send, "#8b5cf6", "/boite")),
-        h("div", { className: "actw" }, activity(list)))];
+        h("div", { className: "actw" }, activity(list)),
+        !native && h("a", { href: "/telecharger", className: "card getapp" }, h("span", { className: "stat-i", style: "background:#8b5cf6" }, ico(ICONS.down)), h("div", {}, h("b", {}, "Télécharger l’app"), h("p", {}, "Android en plein écran, sans navigateur")), ico(ICONS.right, "chev")))];
   },
 
   async inbox() {
@@ -381,7 +388,7 @@ const views = {
         card(h("h3", {}, "Mon compte"),
           btn("Exporter mes données", async () => download(new Blob([JSON.stringify(await api("export"), null, 2)]), "mes-donnees.json"), "pillbtn soft"),
           btn("Me déconnecter", async () => { await api("logout", "POST"); await go("/"); }, "pillbtn soft"),
-          h("div", { className: "links" }, link("Aide", "/aide", "u"), link("Confidentialité et règles", "/confidentialite", "u"))),
+          h("div", { className: "links" }, !native && link("Télécharger l’app", "/telecharger", "u"), link("Aide", "/aide", "u"), link("Confidentialité et règles", "/confidentialite", "u"))),
         form("Supprimer mon compte", [h("p", {}, "Tous tes messages seront supprimés définitivement."), mk("password", "Mot de passe", "password")], "Supprimer mon compte", async d => { await api("account", "DELETE", d); await go("/"); }, "soft danger"))];
   },
 
@@ -396,6 +403,31 @@ const views = {
       sticker(HEAD, p.prompt), text, count, send, h("p", { className: "note" }, ico(ICONS.lock), "Anonyme, sans inscription"));
     box.append(h("div", { className: "phead" }, mascot("sm"), h("div", {}, h("b", {}, "@" + p.pseudo), h("span", {}, "Reçoit tes messages anonymes"))), p.open ? f : h("p", { className: "pad muted" }, "Cette boîte est fermée."));
     return [box, card(h("h3", {}, "Toi aussi, reçois des messages"), h("p", {}, "Crée ton lien en 30 secondes."), link("Créer mon lien", "/age", "pillbtn pri"))];
+  },
+
+  async getapp() {
+    const apk = await apkInfo(), host = location.host;
+    const dl = apk
+      ? h("a", { href: "/mistdrop.apk", className: "pillbtn pri", download: "MistDrop.apk" }, ico(ICONS.down), "Télécharger l’APK" + (apk.size ? " (" + (apk.size / 1048576).toFixed(1).replace(".", ",") + " Mo)" : ""))
+      : h("p", { className: "muted" }, "L’APK n’est pas encore publié sur ce site.");
+    const install = pbtn("Installer depuis le navigateur", async () => {
+      if (!installEvt) throw new Error("Android : menu ⋮ puis « Installer l’application ». iPhone : Partager puis « Sur l’écran d’accueil ».");
+      installEvt.prompt(); installEvt = null;
+    }, "soft", ICONS.share);
+    const ok = t => h("li", {}, ico(ICONS.check), h("span", {}, t));
+    return [ttl("Télécharger MistDrop"),
+      card(h("h3", {}, "Android (APK)"), dl,
+        apk?.sha ? h("div", { className: "sha" }, h("span", { className: "lbl" }, "Somme SHA-256 du fichier"), h("code", {}, apk.sha)) : null,
+        h("p", {}, "Ouvre le fichier téléchargé et autorise l’installation depuis ce navigateur si Android le demande. L’app s’ouvre en plein écran.")),
+      card(h("h3", {}, "Sans fichier"), h("p", {}, "Ajoute MistDrop à l’écran d’accueil : même rendu plein écran, rien à télécharger."), install),
+      card(h("h3", {}, "Ce que fait l’app"), h("ul", { className: "checks" },
+        ok("Aucune pub, aucun traceur, aucun outil d’analyse n’est ajouté."),
+        ok("Une seule autorisation Android : l’accès à internet."),
+        ok("Elle ouvre uniquement " + host + " en plein écran, rien d’autre."),
+        ok("Elle ne lit ni tes contacts, ni tes photos, ni ta position, ni ton micro."),
+        ok("Les données du service sont celles de la page Confidentialité : pseudo, mot de passe haché, messages et empreinte chiffrée de l’IP des expéditeurs."),
+        ok("Tu peux vérifier le fichier : compare sa somme SHA-256 avec celle affichée ici.")),
+        link("Confidentialité et règles", "/confidentialite", "u"))];
   },
 
   help() {
@@ -414,6 +446,15 @@ const views = {
       card("Données conservées : pseudo, mot de passe haché, réglages, messages (1 an maximum) et une empreinte chiffrée de l’adresse IP des expéditeurs, pour le blocage. L’anonymat vaut envers le destinataire ; la loi peut imposer une coopération avec les autorités. Hébergement : Vercel, base de données Neon, CAPTCHA Cloudflare. Export et suppression dans les réglages.")];
   },
 };
+
+async function apkInfo() {
+  try {
+    const [head, sha] = await Promise.all([fetch("/mistdrop.apk", { method: "HEAD" }), fetch("/mistdrop.apk.sha256")]);
+    if (!head.ok || (head.headers.get("content-type") || "").includes("text/html")) return null;
+    const txt = (await sha.text()).trim();
+    return { size: +head.headers.get("content-length") || 0, sha: /^[a-f0-9]{64}$/.test(txt) ? txt : "" };
+  } catch { return null; }
+}
 
 /* ───────── CAPTCHA ───────── */
 function gate() {
@@ -458,7 +499,7 @@ async function start() {
     if (s0 === "motdepasse" && !/^[a-z0-9_]{3,20}$/.test(ob.pseudo)) return go("/pseudo");
 
     const V = p.startsWith("/@") ? () => views.profile(decodeURIComponent(p.slice(2)))
-      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, jouer: views.play, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), reglages: views.settings, aide: views.help, confidentialite: views.privacy }[s0] || views.splash;
+      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, jouer: views.play, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), reglages: views.settings, telecharger: views.getapp, aide: views.help, confidentialite: views.privacy }[s0] || views.splash;
     const view = await V(), list = (Array.isArray(view) ? view : [view]).filter(Boolean);
     swap(() => {
       document.body.classList.toggle("app", authed);
