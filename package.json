@@ -7,7 +7,7 @@
   },
   "scripts": {
     "db": "node --env-file=.env scripts/init-db.js",
-    "encrypt": "node --env-file=.env scripts/encrypt.js",
+    "decrypt-old": "node --env-file=.env scripts/decrypt-old.js",
     "reports": "node --env-file=.env scripts/reports.js",
     "dev": "vercel dev"
   },

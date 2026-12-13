@@ -1,103 +1,20 @@
 {
-  "v": "2026.12.13-20",
+  "v": "2026.12.13-21",
   "releases": [
+    {
+      "v": "2026.12.13-21",
+      "notes": [
+        "Application simplifiée : Accueil, Boîte, Classement et Réglages",
+        "Le profil (photo, nom, bio) est retiré : ton pseudo et ton lien ne changent pas",
+        "Ma story, le partage et le classement sont conservés"
+      ]
+    },
     {
       "v": "2026.12.13-20",
       "notes": [
         "Nouvelle interface : 4 onglets en bas, accueil et boîte repensés",
         "Messagerie, amis et groupes retirés : MistDrop se concentre sur les messages anonymes",
         "Classement, profil et story personnalisée conservés"
-      ]
-    },
-    {
-      "v": "2026.12.13-19",
-      "notes": [
-        "Amis et groupes jusqu’à 200 membres",
-        "Photo et logo depuis la galerie",
-        "Messagerie plus fluide"
-      ]
-    },
-    {
-      "v": "2026.12.13-18",
-      "notes": [
-        "Messages chiffrés et sécurité renforcée"
-      ]
-    },
-    {
-      "v": "2026.12.13-17",
-      "notes": [
-        "Messagerie et Profil dans la barre du bas",
-        "Profil personnalisable : photo, pseudo, nom et bio"
-      ]
-    },
-    {
-      "v": "2026.12.13-16",
-      "notes": [
-        "Classement hebdomadaire, mensuel et général",
-        "Messagerie privée entre membres"
-      ]
-    },
-    {
-      "v": "2026.12.13-15",
-      "notes": [
-        "Accueil refait : plus clair, plus moderne, avec un gros compteur de messages reçus",
-        "Partager passe dans le bouton du menu : une fenêtre avec les logos des réseaux et des options en dessous"
-      ]
-    },
-    {
-      "v": "2026.12.13-14",
-      "notes": [
-        "Studio Personnalisé refait : aperçu instantané, onglets et presets enregistrés sur ton compte"
-      ]
-    },
-    {
-      "v": "2026.12.13-13",
-      "notes": [
-        "Navigation et défilement plus fluides"
-      ]
-    },
-    {
-      "v": "2026.12.13-12",
-      "notes": [
-        "Nouveau style violet et nouvelles icônes",
-        "Écran de série avec la flamme",
-        "Menu visible sur Soutenir et Aide, Réglages tout à droite"
-      ]
-    },
-    {
-      "v": "2026.12.13-11",
-      "notes": [
-        "Partager au milieu du menu, Crédits de retour en bas"
-      ]
-    },
-    {
-      "v": "2026.12.13-10",
-      "notes": [
-        "Réglages et Crédits sont en haut à droite"
-      ]
-    },
-    {
-      "v": "2026.12.13-9",
-      "notes": [
-        "Nouvel onglet Personnalisé : couleurs libres, photo, polices et icônes",
-        "Affichage revu pour PC",
-        "Les emojis de l’app sont remplacés"
-      ]
-    },
-    {
-      "v": "2026.12.13-6",
-      "notes": [
-        "Partage direct en image dans Snapchat, Instagram, WhatsApp, X, TikTok et Telegram",
-        "Ton lien est écrit sur l’image, copié et ajouté au texte envoyé",
-        "Fenêtre d’options : image ou message, avec le lien inclus",
-        "Format Story ou Carré, 4 styles d’image",
-        "Messages prêts à envoyer, modifiables, avec aperçu",
-        "Envoi aussi par Messenger, SMS, e-mail et Facebook",
-        "Autocollant lien à ajouter en sticker",
-        "Guide pour mettre le lien dans Instagram, Snapchat et TikTok",
-        "Partage rapide et message de partage dans les réglages",
-        "Mise à jour avec liste des nouveautés et relance",
-        "L’app reprend exactement là où tu t’étais arrêté"
       ]
     }
   ]

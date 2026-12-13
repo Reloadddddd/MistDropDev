@@ -94,7 +94,7 @@ const store = {
 
 /* ───────── reprise de session : tout est gardé en local, on repart d'où on s'était arrêté ───────── */
 try { Object.assign(ob, JSON.parse(store.get("ob") || "{}")); } catch { /* brouillon illisible */ }
-const RESUME = /^\/(accueil|boite|classement|profil|reglages|perso)(\/|$)/;
+const RESUME = /^\/(accueil|boite|classement|reglages|perso)(\/|$)/;
 let restoreY = null, launched = false;
 const saveState = () => {
   try { if (cfg?.user && RESUME.test(location.pathname)) store.set("st", JSON.stringify({ p: location.pathname, y: Math.round(scrollY), t: tab, r: range, at: Date.now() })); } catch { /* stockage bloqué */ }
@@ -162,7 +162,7 @@ checkUpdate();
 setInterval(() => { if (!document.hidden) checkUpdate(); }, 60000);   // une petite requête par minute, pas plus
 addEventListener("online", checkUpdate); addEventListener("focus", checkUpdate);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
-const qText = () => cfg?.user?.prompt || PROMPTS[0], qSuffix = () => "", qPrompt = fallback => fallback;
+const qText = () => cfg?.user?.prompt || PROMPTS[0];
 function touchStreak() {
   const d = new Date().toDateString(), last = store.get("sd");
   if (last === d) return +store.get("sn") || 1;
@@ -172,7 +172,6 @@ function touchStreak() {
   if ([3, 7, 14, 30, 100].includes(n)) setTimeout(() => toast(" " + n + " jours d’affilée, bravo !"), 800);
   return n;
 }
-/* Alerte en direct : son, bulle, notification système, pastille sur l'icône */
 /* ───────── alertes en direct ───────── */
 let lastUnread = null, liveT;
 function noteUnread(c) {
@@ -206,10 +205,8 @@ const pf = () => NET[store.get("pf")] ? store.get("pf") : "instagram";
 function h(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
 const ico = (d, cls = "") => h("span", { className: "ico " + cls, innerHTML: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` });
 const card = (...k) => h("div", { className: "card" }, ...k);
-const ttl = t => h("h1", { className: "ttl" }, t);
 const mascot = (c = "") => h("img", { src: "/logo.png", className: "mascot " + c, alt: "Logo MistDrop", width: 88, height: 88 });
 const link = (label, href, cls = "btn") => h("a", { href, className: cls }, label);
-const sec = (a, b) => h("h2", { className: "sec" }, a, b && h("small", {}, b));
 const screen = (cls, ...k) => h("div", { className: "screen " + cls }, h("div", { className: "inner" }, ...k));
 const back = () => h("button", { type: "button", className: "bk", ariaLabel: "Retour", onclick: () => history.back() }, ico(ICONS.left));
 const backLink = () => { const a = link("", "/boite", "ib"); a.ariaLabel = "Retour à la boîte"; a.append(ico(ICONS.left)); return a; };
@@ -584,7 +581,6 @@ const pillInput = (name, ph, type = "text", prefix) => {
 };
 const nextBtn = label => h("button", { className: "white", disabled: true }, label);
 
-/* graphique d'activité */
 /* ───────── blocs de liste (même style que les réglages) ───────── */
 const SI = icon => h("span", { className: "si" }, ico(icon));
 const gt = t => h("h2", { className: "gt" }, t);
@@ -598,20 +594,15 @@ const prog = n => h("div", { className: "prog", ariaHidden: "true" }, ...[1, 2, 
 let apkP; const apkOnce = () => apkP ||= apkInfo();
 const iconLink = (icon, href, label, cls = "ib") => h("a", { href, className: cls, ariaLabel: label, title: label }, ico(icon));
 const tabHead = (t, sub, right) => h("header", { className: "top" }, h("div", { className: "tt" }, h("h1", { className: "pgt" }, t), sub && h("p", { className: "cap" }, sub)), right);
-const head = (t, sub) => h("header", { className: "top" }, cfg?.user ? iconLink(ICONS.left, "/profil", "Retour") : null, h("div", { className: "tt" }, h("h1", { className: "pgt" }, t), sub && h("p", { className: "cap" }, sub)));
+const head = (t, sub) => h("header", { className: "top" }, cfg?.user ? iconLink(ICONS.left, "/reglages", "Retour") : null, h("div", { className: "tt" }, h("h1", { className: "pgt" }, t), sub && h("p", { className: "cap" }, sub)));
 
-/* ───────── avatar ───────── */
-const av = (u, cls = "") => u.avatar ? h("img", { className: "av " + cls, src: u.avatar, alt: "" }) : h("span", { className: "av " + cls }, (u.pseudo || "?")[0].toUpperCase());
-const toAvatar = draw => { const c = h("canvas", { width: 128, height: 128 }); draw(c.getContext("2d")); return c.toDataURL("image/jpeg", .8); };
-const cropSquare = async file => {
-  const img = await createImageBitmap(file).catch(() => { throw new Error("Image illisible. Essaie un JPG ou un PNG."); }), s = Math.min(img.width, img.height);
-  return toAvatar(x => x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 128, 128));
-};
+/* ───────── pastille (initiale du pseudo) ───────── */
+const av = (u, cls = "") => h("span", { className: "av " + cls }, (u.pseudo || "?")[0].toUpperCase());
 
 /* ───────── navigation : 4 onglets en bas ───────── */
-const TABS = [["accueil", "/accueil", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["classement", "/classement", ICONS.trophy, "Classement"], ["profil", "/profil", ICONS.user, "Profil"]];
-const SUB = ["reglages", "perso", "dons", "aide", "confidentialite", "credits", "telecharger"];
-const navKey = () => { const s = location.pathname.split("/")[1]; return SUB.includes(s) ? "profil" : s; };
+const TABS = [["accueil", "/accueil", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["classement", "/classement", ICONS.trophy, "Classement"], ["reglages", "/reglages", ICONS.set, "Réglages"]];
+const SUB = ["perso", "dons", "aide", "confidentialite", "credits", "telecharger"];
+const navKey = () => { const s = location.pathname.split("/")[1]; return SUB.includes(s) ? "reglages" : s; };
 const nav = () => {
   const cur = navKey(), unread = cfg.user?.unread || 0;
   return h("nav", { id: "dock-nav", className: "dock", ariaLabel: "Navigation principale" }, ...TABS.map(([k, href, ic, label]) =>
@@ -665,34 +656,12 @@ function openQuestion() {
   const input = h("input", { maxLength: 80, value: u.prompt || "", placeholder: PROMPTS[0], ariaLabel: "Ta question" });
   const apply = async t => {
     t = t.trim().replace(/[\u0000-\u001f]/g, " "); if (t === PROMPTS[0]) t = "";
-    await api("prompt", "POST", { prompt: t, presets: u.presets || [] });
+    await api("prompt", "POST", { prompt: t });
     u.prompt = t; closeSheet(); toast("Question mise à jour"); await start();
   };
   sheet("q", "Ta question", [input, h("span", { className: "lbl" }, "Ou choisis une idée"),
     h("div", { className: "chips wrap" }, ...PROMPTS.map(q => h("button", { type: "button", className: "chip" + (cur === q ? " on" : ""), onclick: act(() => apply(q)) }, q)))],
     { foot: [pbtn("Enregistrer", () => apply(input.value), "pri", ICONS.check), pbtn("Au hasard", () => apply(PROMPTS[Math.floor(Math.random() * PROMPTS.length)]), "soft", ICONS.dice)] });
-}
-
-/* ───────── modifier mon profil ───────── */
-function editProfile() {
-  const u = cfg.user; let avatar = u.avatar;
-  const prev = h("div", { className: "ctr" }, av(u, "xl"));
-  const setAv = v => { avatar = v; prev.replaceChildren(av({ pseudo: u.pseudo, avatar: v }, "xl")); };
-  const file = h("input", { type: "file", accept: "image/*", hidden: true, onchange: act(async () => { if (file.files[0]) setAv(await cropSquare(file.files[0])); }) });
-  const fld = (label, el) => h("label", { className: "fld" }, label, el);
-  const pseudo = h("input", { value: u.pseudo, maxLength: 20, required: true, autocapitalize: "off", spellcheck: false });
-  const name = h("input", { value: u.name, maxLength: 30 }), bio = h("textarea", { value: u.bio, maxLength: 160, rows: 3 });
-  const pw = h("input", { type: "password", maxLength: 128, autocomplete: "current-password" }), pwf = fld("Mot de passe, pour changer de pseudo", pw);
-  const sync = () => { pwf.hidden = pseudo.value.trim().toLowerCase() === u.pseudo; };
-  pseudo.oninput = sync; sync();
-  sheet("edit", "Modifier le profil", [prev, file,
-    h("div", { className: "row2" }, pbtn("Choisir une photo", () => file.click(), "soft", ICONS.image), pbtn("Retirer", () => setAv(""), "soft")),
-    fld("Pseudo", pseudo), fld("Nom affiché", name), fld("Bio", bio), pwf,
-    h("p", { className: "hint left" }, "Changer de pseudo change ton lien : l’ancien ne marchera plus.")],
-    { foot: [pbtn("Enregistrer", async () => {
-      await api("profile", "POST", { pseudo: pseudo.value, name: name.value, bio: bio.value, avatar, password: pw.value });
-      cfg = await api("config"); closeSheet(); toast("Profil enregistré"); await start();
-    }, "pri", ICONS.check)] });
 }
 
 /* ───────── vues ───────── */
@@ -770,7 +739,7 @@ const views = {
     const spark = h("div", { className: "spark", ariaHidden: "true" }, ...bins.map((v, i) => { const e = h("i", { className: i === 6 ? "now" : "" }); e.style.setProperty("--h", Math.max(10, Math.round(v / peak * 100)) + "%"); return e; }));
     const canAlert = !native && "Notification" in window && Notification.permission === "default";
     return [
-      h("header", { className: "htop" }, h("a", { href: "/profil", ariaLabel: "Mon profil" }, av(u, "lg")), iconLink(ICONS.set, "/reglages", "Réglages")),
+      h("header", { className: "htop" }, mascot("sm"), iconLink(ICONS.set, "/reglages", "Réglages")),
       h("h1", { className: "greet" }, hr >= 18 || hr < 5 ? "Bonsoir" : "Bonjour", h("b", {}, "@" + u.pseudo)),
       u.open ? null : h("a", { href: "/reglages", className: "warn" }, "Ta boîte est fermée. Touche ici pour la rouvrir."),
       h("section", { className: "card hero" },
@@ -868,26 +837,9 @@ const views = {
     await show("week");
     return [tabHead("Classement", "Plus on t’écrit, plus tu montes"), tabs, list,
       lst(toggleRow(ICONS.trophy, "Apparaître dans le classement", "Les membres voient ton pseudo et tes points", !!cfg.user.ranked, async v => {
-        await api("social", "POST", { ranked: v }); cfg = await api("config"); toast(v ? "Tu es dans le classement" : "Tu es retiré du classement"); await start();
+        await api("ranked", "POST", { ranked: v }); cfg = await api("config"); toast(v ? "Tu es dans le classement" : "Tu es retiré du classement"); await start();
       })),
       h("p", { className: "hint" }, "10 points par expéditeur différent chaque jour, plus 15 points par jour actif.")];
-  },
-
-  async profil() {
-    const u = cfg.user, me = await api("me").catch(() => ({}));
-    const stat = (n, label) => h("div", { className: "stat" }, h("b", {}, n), h("span", {}, label));
-    return [
-      h("div", { className: "phero" }, av(u, "xl"), h("h1", {}, u.name || "@" + u.pseudo), u.name ? h("p", { className: "muted" }, "@" + u.pseudo) : null, u.bio ? h("p", { className: "bio" }, u.bio) : null,
-        pbtn("Modifier le profil", () => editProfile(), "soft", ICONS.edit)),
-      h("div", { className: "stats" }, stat(fmtN(u.total), "reçus"), stat(fmtN(me.favs || 0), "favoris"), stat(me.pos ? "#" + me.pos : "—", "classement")),
-      lst(srowBtn(ICONS.link, "Copier mon lien", myUrl().replace(/^https?:\/\//, ""), () => copy(myUrl())),
-        lrow(ICONS.palette, "Ma story", "Couleurs, photo et polices", "/perso"),
-        lrow(ICONS.set, "Réglages", null, "/reglages")),
-      lst(lrow(ICONS.heart, "Soutenir MistDrop", null, "/dons"),
-        !inApp && lrow(ICONS.down, "Télécharger l’app", null, "/telecharger"),
-        lrow(ICONS.help, "Aide", null, "/aide"),
-        lrow(ICONS.shield, "Confidentialité et règles", null, "/confidentialite"),
-        lrow(ICONS.user, "Crédits Créateur", null, "/credits"))];
   },
 
   settings() {
@@ -911,7 +863,7 @@ const views = {
     const pwPanel = mini([field("old", "Ancien mot de passe"), field("password", "Nouveau mot de passe (10 caractères min.)")], "Changer le mot de passe", async d => { await api("password", "POST", d); await go("/connexion"); }, "soft");
     const delPanel = mini([h("p", { className: "muted" }, "Tous tes messages seront supprimés définitivement."), field("password", "Mot de passe")], "Supprimer mon compte", async d => { await api("account", "DELETE", d); await go("/"); }, "soft danger");
 
-    return [head("Réglages"),
+    return [tabHead("Réglages", "@" + u.pseudo),
       blk("Apparence", themeBox),
       blk("Ma boîte", lst(
         toggleRow(ICONS.mail, "Recevoir des messages", "Désactive pour fermer ta boîte", u.open, async v => { await save({ open: v }); toast(v ? "Boîte ouverte" : "Boîte fermée"); }),
@@ -922,6 +874,7 @@ const views = {
           if (v && "Notification" in window && Notification.permission === "default") { if (await Notification.requestPermission() !== "granted") toast("Autorise les notifications dans ton navigateur."); }
           else if (v && !native && "Notification" in window && Notification.permission === "denied") toast("Notifications bloquées dans ton navigateur.");
         }))),
+      blk("Ma story", lst(lrow(ICONS.palette, "Personnaliser ma story", "Couleurs, photo et polices", "/perso"))),
       blk("Compte", lst(
         open(ICONS.lock, "Mot de passe", null, pwPanel),
         row(ICONS.down, "Exporter mes données", null, async () => download(new Blob([JSON.stringify(await api("export"), null, 2)]), "mes-donnees.json")),
@@ -934,6 +887,12 @@ const views = {
           toast(upd ? plural(upd.n, "nouveauté", "nouveautés") + " : touche pour mettre à jour" : "Tu as la dernière version");
         }),
         info(ICONS.tag, "Version", null, sv(store.get("ver") || "—")))),
+      blk("Plus", lst(
+        lrow(ICONS.heart, "Soutenir MistDrop", null, "/dons"),
+        !inApp && lrow(ICONS.down, "Télécharger l’app", null, "/telecharger"),
+        lrow(ICONS.help, "Aide", null, "/aide"),
+        lrow(ICONS.shield, "Confidentialité et règles", null, "/confidentialite"),
+        lrow(ICONS.user, "Crédits Créateur", null, "/credits"))),
       h("p", { className: "hint" }, "MistDrop · Réseau 100 % français")];
   },
 
@@ -949,7 +908,7 @@ const views = {
     const sent = () => box.replaceChildren(h("div", { className: "done" }, h("div", { className: "tick" }, ico(ICONS.check)), h("b", {}, "Message envoyé"), h("p", { className: "muted" }, "@" + p.pseudo + " ne saura pas que c’est toi."), btn("Envoyer un autre message", () => go(location.pathname), "pillbtn soft")));
     const f = h("form", { className: "sf", onsubmit: act(async e => { await api("drop/" + p.pseudo, "POST", { ...Object.fromEntries(new FormData(e.target)), t: Date.now() - t0 }); store.set(dk, ""); sent(); }) },
       sticker(HEAD, p.prompt || QUESTION), ideas, text, hp, count, h("button", { className: "pillbtn pri" }, ico(ICONS.send), "Envoyer"), h("p", { className: "note" }, ico(ICONS.lock), "Anonyme, sans inscription"));
-    box.append(h("div", { className: "phead" }, av(p), h("div", {}, h("b", {}, p.name || "@" + p.pseudo), h("span", {}, p.bio || "Reçoit tes messages anonymes"))), p.open ? f : h("p", { className: "pad muted" }, "Cette boîte est fermée."));
+    box.append(h("div", { className: "phead" }, av(p), h("div", {}, h("b", {}, "@" + p.pseudo), h("span", {}, "Reçoit tes messages anonymes"))), p.open ? f : h("p", { className: "pad muted" }, "Cette boîte est fermée."));
     return [box, blk("Toi aussi", lst(lrow(ICONS.link, "Créer mon lien", "Gratuit, en 30 secondes", "/age"), lrow(ICONS.shield, "Règles et confidentialité", null, "/confidentialite")))];
   },
 
@@ -1025,8 +984,8 @@ const views = {
         q("Comment bloquer quelqu’un ?", "Ouvre le message dans ta boîte puis « Signaler et bloquer l’expéditeur »."),
         q("Pourquoi un ami ne peut pas m’écrire ?", "Ta boîte est peut-être fermée, le message contient un mot bloqué, ou il a envoyé trop de messages d’un coup (5 par tranche de 5 minutes)."),
         q("Combien de temps sont gardés mes messages ?", "1 an maximum. Tu peux aussi les supprimer ou exporter tes données dans les réglages."),
-        q("Comment changer le thème ?", "Profil, Réglages, section « Apparence » : Auto, Clair ou Sombre."),
-        q("Comment supprimer mon compte ?", "Profil, Réglages, section « Compte » : « Supprimer mon compte »."))),
+        q("Comment changer le thème ?", "Réglages, section « Apparence » : Auto, Clair ou Sombre."),
+        q("Comment supprimer mon compte ?", "Réglages, section « Compte » : « Supprimer mon compte »."))),
       blk("En cas de danger", lst(tel("17", "Police secours"), tel("112", "Urgence européenne"), tel("3018", "Harcèlement en ligne"))),
       blk(null, lst(lrow(ICONS.shield, "Confidentialité et règles", null, "/confidentialite")))];
   },
@@ -1040,7 +999,7 @@ const views = {
       blk("Données conservées", lst(
         info(ICONS.tag, "Compte", "Pseudo, mot de passe haché et réglages"),
         info(ICONS.mail, "Messages", "1 an maximum"),
-        info(ICONS.shield, "Expéditeurs", "Une empreinte chiffrée de l’adresse IP, pour le blocage"))),
+        info(ICONS.shield, "Expéditeurs", "Une empreinte (hachée) de l’adresse IP, pour le blocage"))),
       blk("Anonymat", card(h("p", {}, "L’anonymat vaut envers le destinataire ; la loi peut imposer une coopération avec les autorités."))),
       blk("Hébergement", lst(info(ICONS.home, "Vercel", "Hébergement du site"), info(ICONS.inbox, "Neon", "Base de données"), info(ICONS.check, "Cloudflare", "CAPTCHA"))),
       blk("Tes droits", lst(lrow(ICONS.down, "Exporter mes données", "Dans les réglages", "/reglages"), lrow(ICONS.trash, "Supprimer mon compte", "Dans les réglages", "/reglages")))];
@@ -1102,7 +1061,7 @@ function showStreak() {
 /* ───────── routage ───────── */
 const swap = fn => (document.startViewTransition && !reduced ? document.startViewTransition(fn) : fn());
 const go = async path => { history.pushState(null, "", path); await start(); };
-const AUTHED = ["accueil", "boite", "classement", "profil", "reglages", "perso"], LEGACY = ["jouer", "messages", "amis", "groupes", "groupe"];
+const AUTHED = ["accueil", "boite", "classement", "reglages", "perso"], LEGACY = ["jouer", "messages", "amis", "groupes", "groupe", "profil"];
 
 let shownPath = "";
 async function start() {
@@ -1118,7 +1077,7 @@ async function start() {
       else history.replaceState(null, "", "/accueil");
     }
     const p = location.pathname, seg = p.split("/").filter(Boolean), s0 = seg[0] || "";
-    if (LEGACY.includes(s0)) { history.replaceState(null, "", cfg.user ? "/accueil" : "/"); return start(); }
+    if (LEGACY.includes(s0)) { history.replaceState(null, "", cfg.user ? (s0 === "profil" ? "/reglages" : "/accueil") : "/"); return start(); }
     const authed = AUTHED.includes(s0), steps = ["age", "plateforme", "pseudo", "motdepasse", "connexion", "inscription"].includes(s0);
     const subShell = !!cfg.user && ["credits", "dons", "aide", "confidentialite", "telecharger"].includes(s0);
     if (authed && !cfg.user) return go("/connexion");
@@ -1129,7 +1088,7 @@ async function start() {
     if (s0 === "motdepasse" && !/^[a-z0-9_]{3,20}$/.test(ob.pseudo)) return go("/pseudo");
 
     const V = p.startsWith("/@") ? () => views.profile(decodeURIComponent(p.slice(2)))
-      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, accueil: views.accueil, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), classement: views.classement, profil: views.profil, reglages: views.settings, perso: views.perso, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits }[s0] || views.splash;
+      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, accueil: views.accueil, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), classement: views.classement, reglages: views.settings, perso: views.perso, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits }[s0] || views.splash;
     const view = await V(), list = (Array.isArray(view) ? view : [view]).filter(Boolean);
     const same = shownPath === p, y = scrollY; shownPath = p;
     (same ? fn => fn() : swap)(() => {

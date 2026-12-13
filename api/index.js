@@ -1,11 +1,10 @@
 import { neon } from "@neondatabase/serverless";
-import { social } from "../lib/social.js";
-import { seal, open, openRows, sealOld } from "../lib/crypt.js";
 
 /* ───────── constantes ───────── */
 const PROMPT = "Écris-moi de façon anonyme";
 const BANNED = ["suicide-toi", "tue-toi", "crève", "pute", "salope", "connard", "pédé", "nègre"];
 const DAY = 86400, SESSION_TTL = 7 * DAY, GATE_TTL = 12 * 3600;
+const RANGES = { week: 7 * DAY, month: 30 * DAY, all: 0 };
 
 /* ───────── base de données ───────── */
 let sql;
@@ -32,8 +31,6 @@ const json = (data, status = 200, setCookie) => new Response(JSON.stringify(data
 });
 const parseCookies = header => Object.fromEntries(header.split(";").map(c => c.trim()).filter(Boolean).map(c => { const i = c.indexOf("="); return [c.slice(0, i), c.slice(i + 1)]; }));
 
-const presetsOf = v => { try { const a = JSON.parse(v || "[]"); return Array.isArray(a) ? a.filter(x => typeof x === "string").slice(0, 12) : []; } catch { return []; } };
-
 class Fail extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 
 async function limit(key, max, seconds) {
@@ -58,6 +55,16 @@ const cleanStyle = d => {
 };
 const stylesOf = async uid => (await query("SELECT name,data,at FROM styles WHERE uid=$1 ORDER BY at DESC", uid).all()).map(r => ({ name: r.name, at: r.at, data: JSON.parse(r.data) }));
 
+/* classement : 10 points par expéditeur différent et par jour, plus 15 points par jour actif */
+const ranking = range => query(
+  `WITH d AS (
+     SELECT uid, at / 86400 AS day, COUNT(*) AS n, COUNT(DISTINCT sender) AS senders
+     FROM rcv WHERE at >= $1 GROUP BY uid, at / 86400)
+   SELECT u.id, u.pseudo, SUM(d.n)::int AS msgs, COUNT(*)::int AS days, SUM(d.senders * 10 + 15)::int AS score
+   FROM d JOIN users u ON u.id = d.uid WHERE u.ranked = 1
+   GROUP BY u.id, u.pseudo ORDER BY score DESC, msgs DESC, u.id LIMIT 200`,
+  RANGES[range] ? now() - RANGES[range] : 0).all();
+
 /* ───────── routeur ───────── */
 async function api(req, env, path) {
   const method = req.method, jar = parseCookies(req.headers.get("Cookie") || "");
@@ -76,7 +83,7 @@ async function api(req, env, path) {
   let body = {};
   if (method !== "GET") {
     const raw = await req.text();
-    if (raw.length > (/^profile$/.test(path) ? 60000 : 4000)) throw new Fail("Requête trop grande", 413);
+    if (raw.length > 4000) throw new Fail("Requête trop grande", 413);
     try { body = JSON.parse(raw || "{}"); } catch { throw new Fail("Format invalide"); }
   }
   const str = (v, min, max) => {
@@ -91,7 +98,7 @@ async function api(req, env, path) {
     const unread = stat ? +stat.unread : 0, total = stat ? Math.max(+user.received || 0, +stat.kept) : 0;
     return json({
       siteKey: env.TURNSTILE_SITE_KEY, human,
-      user: user && { pseudo: user.pseudo, name: user.name || "", bio: user.bio || "", avatar: user.avatar || "", open: !!user.open, words: user.words, unread, total, prompt: user.prompt || "", presets: presetsOf(user.presets), ranked: !!user.ranked },
+      user: user && { pseudo: user.pseudo, open: !!user.open, words: user.words || "", unread, total, prompt: user.prompt || "", ranked: !!user.ranked },
     });
   }
   if (path === "gate" && method === "POST") {
@@ -127,38 +134,37 @@ async function api(req, env, path) {
     return json({ ok: 1 }, 200, cookie("s", token, SESSION_TTL));
   }
 
-  /* profil public + envoi d'un message anonyme */
+  /* page publique d'un membre + envoi d'un message anonyme */
   const [kind, arg, action] = path.split("/");
   if (kind === "user" || kind === "drop") {
     const target = await query("SELECT * FROM users WHERE pseudo=$1", (arg || "").toLowerCase()).one();
     if (!target) throw new Fail("Ce profil n’existe pas.", 404);
-    if (kind === "user") return json({ pseudo: target.pseudo, name: target.name, bio: target.bio, avatar: target.avatar, prompt: target.prompt || PROMPT, open: !!target.open });
+    if (kind === "user") return json({ pseudo: target.pseudo, prompt: target.prompt || PROMPT, open: !!target.open });
     if (method !== "POST") throw new Fail("Introuvable", 404);
 
     await limit("drop" + ip + target.id, 5, 300);
     const text = str(body.text, 1, 300), low = text.toLowerCase();
     if (body.website || !(body.t >= 1500)) return json({ ok: 1 });   // robot : on fait semblant que ça a marché
     if (!target.open) throw new Fail("Cette boîte est fermée.", 403);
-    const words = [...BANNED, ...target.words.split(",").map(w => w.trim().toLowerCase()).filter(Boolean)];
+    const words = [...BANNED, ...(target.words || "").split(",").map(w => w.trim().toLowerCase()).filter(Boolean)];
     if (words.some(w => low.includes(w))) throw new Fail("Ce message contient un mot interdit.");
     // un expéditeur bloqué reçoit la même réponse de succès : il ne sait pas qu'il est bloqué
     if (!await query("SELECT 1 FROM blocks WHERE uid=$1 AND sender=$2", target.id, ip).one())
       await batch([
-        query("INSERT INTO msgs(uid,text,sender,at) VALUES($1,$2,$3,$4)", target.id, await seal(text, "msg:" + target.id), ip, now()),
+        query("INSERT INTO msgs(uid,text,sender,at) VALUES($1,$2,$3,$4)", target.id, text, ip, now()),
         query("UPDATE users SET received=COALESCE(received,0)+1 WHERE id=$1", target.id),
         query("INSERT INTO rcv VALUES($1,$2,$3)", target.id, ip, now()),
       ]);
     return json({ ok: 1 });
   }
 
-  /* espace connecté */
+  /* ───────── espace connecté ───────── */
   if (!user) throw new Fail("Connecte-toi.", 401);
   const logout = () => json({ ok: 1 }, 200, cookie("s", "", 0));
 
   if (path === "logout" && method === "POST") { await query("DELETE FROM sessions WHERE token=$1", await sha(jar.s)).run(); return logout(); }
-  const extra = await social({ path, method, body, user, query, limit, json, Fail, now, BANNED, pbkdf });
-  if (extra) return extra;
-  if (path === "inbox") return json(await openRows(await query("SELECT id,text,at,fav,arch,seen FROM msgs WHERE uid=$1 ORDER BY id DESC LIMIT 200", user.id).all(), () => "msg:" + user.id));
+
+  if (path === "inbox") return json(await query("SELECT id,text,at,fav,arch,seen FROM msgs WHERE uid=$1 ORDER BY id DESC LIMIT 200", user.id).all());
 
   if (kind === "msg") {
     const msg = await query("SELECT * FROM msgs WHERE id=$1 AND uid=$2", Math.min(parseInt(arg, 10) || 0, 2147483647), user.id).one();
@@ -166,7 +172,7 @@ async function api(req, env, path) {
     if (method === "DELETE") await query("DELETE FROM msgs WHERE id=$1", msg.id).run();
     else if (method === "POST" && action === "report") {
       await batch([
-        query("INSERT INTO reports(uid,text,sender,at) VALUES($1,$2,$3,$4)", user.id, await seal(await open(msg.text, "msg:" + user.id), "rep:" + user.id), msg.sender, now()),
+        query("INSERT INTO reports(uid,text,sender,at) VALUES($1,$2,$3,$4)", user.id, msg.text, msg.sender, now()),
         query("INSERT INTO blocks VALUES($1,$2) ON CONFLICT DO NOTHING", user.id, msg.sender),
         query("DELETE FROM msgs WHERE id=$1", msg.id),
       ]);
@@ -176,11 +182,27 @@ async function api(req, env, path) {
     return json({ ok: 1 });
   }
 
+  /* classement */
+  if (kind === "ranking" && method === "GET") {
+    if (!Object.hasOwn(RANGES, arg)) throw new Fail("Introuvable", 404);
+    const rows = await ranking(arg);
+    return json({ rows: rows.slice(0, 50).map((r, i) => ({ pos: i + 1, pseudo: r.pseudo, msgs: r.msgs, days: r.days, score: r.score, me: r.id === user.id })) });
+  }
+  if (path === "me") {
+    const [rows, favs] = await Promise.all([ranking("all"), query("SELECT COUNT(*) n FROM msgs WHERE uid=$1 AND fav=1", user.id).one()]);
+    const i = rows.findIndex(r => r.id === user.id);
+    return json({ pos: i < 0 ? null : i + 1, score: i < 0 ? 0 : rows[i].score, favs: +favs.n });
+  }
+  if (path === "ranked" && method === "POST") {
+    await query("UPDATE users SET ranked=$1 WHERE id=$2", body.ranked ? 1 : 0, user.id).run();
+    return json({ ok: 1 });
+  }
+
+  /* réglages */
   if (path === "prompt" && method === "POST") {
-    const clean = v => str(v, 0, 80).replace(/[\u0000-\u001f]/g, " ");
-    const prompt = clean(body.prompt), list = (Array.isArray(body.presets) ? body.presets : []).slice(0, 12).map(clean).filter(Boolean);
-    if ([prompt, ...list].some(t => BANNED.some(w => t.toLowerCase().includes(w)))) throw new Fail("Ce texte contient un mot interdit.");
-    await query("UPDATE users SET prompt=$1, presets=$2 WHERE id=$3", prompt, JSON.stringify(list), user.id).run();
+    const prompt = str(body.prompt, 0, 80).replace(/[\u0000-\u001f]/g, " ");
+    if (BANNED.some(w => prompt.toLowerCase().includes(w))) throw new Fail("Ce texte contient un mot interdit.");
+    await query("UPDATE users SET prompt=$1 WHERE id=$2", prompt, user.id).run();
     return json({ ok: 1 });
   }
   if (path === "settings" && method === "POST") {
@@ -197,6 +219,8 @@ async function api(req, env, path) {
     ]);
     return logout();
   }
+
+  /* styles de story */
   if (path === "styles") {
     if (method === "GET") return json(await stylesOf(user.id));
     const name = str(body.name, 0, 30);                              // nom vide = style en cours
@@ -208,7 +232,9 @@ async function api(req, env, path) {
     }
     return json({ ok: 1 });
   }
-  if (path === "export") return json({ styles: await stylesOf(user.id), pseudo: user.pseudo, name: user.name, bio: user.bio, avatar: user.avatar, messages: await openRows(await query("SELECT text,at FROM msgs WHERE uid=$1", user.id).all(), () => "msg:" + user.id) });
+
+  /* données du compte */
+  if (path === "export") return json({ pseudo: user.pseudo, styles: await stylesOf(user.id), messages: await query("SELECT text,at FROM msgs WHERE uid=$1 ORDER BY id", user.id).all() });
   if (path === "account" && method === "DELETE") {
     await limit("del" + user.id, 5, 900);
     if (await pbkdf(str(body.password, 10, 128), user.salt) !== user.hash) throw new Fail("Mot de passe incorrect.");
@@ -233,7 +259,7 @@ async function handle(req) {
         query("DELETE FROM rate WHERE reset<$1", t),
         query("DELETE FROM msgs WHERE at<$1", t - 365 * DAY),
       ]);
-      return json({ ok: 1, chiffres: await sealOld(sql) });
+      return json({ ok: 1 });
     }
     return await api(req, env, path);
   } catch (e) {
