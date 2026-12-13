@@ -1,4 +1,6 @@
 import { neon } from "@neondatabase/serverless";
+import { social } from "../lib/social.js";
+import { seal, open, openRows } from "../lib/crypt.js";
 
 /* ───────── constantes ───────── */
 const PROMPT = "Écris-moi de façon anonyme";
@@ -74,7 +76,7 @@ async function api(req, env, path) {
   let body = {};
   if (method !== "GET") {
     const raw = await req.text();
-    if (raw.length > 4000) throw new Fail("Requête trop grande", 413);
+    if (raw.length > (path === "profile" ? 60000 : 4000)) throw new Fail("Requête trop grande", 413);
     try { body = JSON.parse(raw || "{}"); } catch { throw new Fail("Format invalide"); }
   }
   const str = (v, min, max) => {
@@ -89,7 +91,7 @@ async function api(req, env, path) {
     const unread = stat ? +stat.unread : 0, total = stat ? Math.max(+user.received || 0, +stat.kept) : 0;
     return json({
       siteKey: env.TURNSTILE_SITE_KEY, human,
-      user: user && { pseudo: user.pseudo, open: !!user.open, words: user.words, unread, total, prompt: user.prompt || "", presets: presetsOf(user.presets) },
+      user: user && { pseudo: user.pseudo, name: user.name || "", bio: user.bio || "", avatar: user.avatar || "", open: !!user.open, words: user.words, unread, total, prompt: user.prompt || "", presets: presetsOf(user.presets), ranked: !!user.ranked, dm: !!user.dm, dmUnread: (await query("SELECT COUNT(*)::int n FROM dms WHERE b=$1 AND seen=0", user.id).one()).n },
     });
   }
   if (path === "gate" && method === "POST") {
@@ -112,9 +114,9 @@ async function api(req, env, path) {
     let u = await query("SELECT * FROM users WHERE pseudo=$1", pseudo).one();
     if (path === "register") {
       if (body.age !== true) throw new Fail("Tu dois avoir 15 ans ou plus.");
-      if (u) throw new Fail("Ce pseudo est déjà pris.");
+      if (u || await query("SELECT 1 FROM old_pseudos WHERE pseudo=$1", pseudo).one()) throw new Fail("Ce pseudo est déjà pris.");
       const salt = rand();
-      u = await query("INSERT INTO users(pseudo,hash,salt) VALUES($1,$2,$3) RETURNING *", pseudo, await pbkdf(password, salt), salt).one();
+      u = await query("INSERT INTO users(pseudo,hash,salt,created) VALUES($1,$2,$3,$4) RETURNING *", pseudo, await pbkdf(password, salt), salt, now()).one();
     } else {
       await limit("login" + pseudo + ip, 5, 900);
       const h = await pbkdf(password, u?.salt || "x");
@@ -130,7 +132,7 @@ async function api(req, env, path) {
   if (kind === "user" || kind === "drop") {
     const target = await query("SELECT * FROM users WHERE pseudo=$1", (arg || "").toLowerCase()).one();
     if (!target) throw new Fail("Ce profil n’existe pas.", 404);
-    if (kind === "user") return json({ pseudo: target.pseudo, prompt: target.prompt || PROMPT, open: !!target.open });
+    if (kind === "user") return json({ pseudo: target.pseudo, name: target.name, bio: target.bio, avatar: target.avatar, prompt: target.prompt || PROMPT, open: !!target.open });
     if (method !== "POST") throw new Fail("Introuvable", 404);
 
     await limit("drop" + ip + target.id, 5, 300);
@@ -142,8 +144,9 @@ async function api(req, env, path) {
     // un expéditeur bloqué reçoit la même réponse de succès : il ne sait pas qu'il est bloqué
     if (!await query("SELECT 1 FROM blocks WHERE uid=$1 AND sender=$2", target.id, ip).one())
       await batch([
-        query("INSERT INTO msgs(uid,text,sender,at) VALUES($1,$2,$3,$4)", target.id, text, ip, now()),
+        query("INSERT INTO msgs(uid,text,sender,at) VALUES($1,$2,$3,$4)", target.id, await seal(text, "msg:" + target.id), ip, now()),
         query("UPDATE users SET received=COALESCE(received,0)+1 WHERE id=$1", target.id),
+        query("INSERT INTO rcv VALUES($1,$2,$3)", target.id, ip, now()),
       ]);
     return json({ ok: 1 });
   }
@@ -153,15 +156,17 @@ async function api(req, env, path) {
   const logout = () => json({ ok: 1 }, 200, cookie("s", "", 0));
 
   if (path === "logout" && method === "POST") { await query("DELETE FROM sessions WHERE token=$1", await sha(jar.s)).run(); return logout(); }
-  if (path === "inbox") return json(await query("SELECT id,text,at,fav,arch,seen FROM msgs WHERE uid=$1 ORDER BY id DESC LIMIT 200", user.id).all());
+  const extra = await social({ path, method, body, user, query, limit, json, Fail, now, BANNED, pbkdf });
+  if (extra) return extra;
+  if (path === "inbox") return json(await openRows(await query("SELECT id,text,at,fav,arch,seen FROM msgs WHERE uid=$1 ORDER BY id DESC LIMIT 200", user.id).all(), () => "msg:" + user.id));
 
   if (kind === "msg") {
-    const msg = await query("SELECT * FROM msgs WHERE id=$1 AND uid=$2", arg, user.id).one();
+    const msg = await query("SELECT * FROM msgs WHERE id=$1 AND uid=$2", Math.min(parseInt(arg, 10) || 0, 2147483647), user.id).one();
     if (!msg) throw new Fail("Message introuvable", 404);
     if (method === "DELETE") await query("DELETE FROM msgs WHERE id=$1", msg.id).run();
     else if (method === "POST" && action === "report") {
       await batch([
-        query("INSERT INTO reports(uid,text,sender,at) VALUES($1,$2,$3,$4)", user.id, msg.text, msg.sender, now()),
+        query("INSERT INTO reports(uid,text,sender,at) VALUES($1,$2,$3,$4)", user.id, await seal(await open(msg.text, "msg:" + user.id), "rep:" + user.id), msg.sender, now()),
         query("INSERT INTO blocks VALUES($1,$2) ON CONFLICT DO NOTHING", user.id, msg.sender),
         query("DELETE FROM msgs WHERE id=$1", msg.id),
       ]);
@@ -203,11 +208,11 @@ async function api(req, env, path) {
     }
     return json({ ok: 1 });
   }
-  if (path === "export") return json({ styles: await stylesOf(user.id), pseudo: user.pseudo, messages: await query("SELECT text,at FROM msgs WHERE uid=$1", user.id).all() });
+  if (path === "export") return json({ sent: (await openRows(await query("SELECT a,b,text,at FROM dms WHERE a=$1", user.id).all(), r => `dm:${r.a}:${r.b}`)).map(({ text, at }) => ({ text, at })), styles: await stylesOf(user.id), pseudo: user.pseudo, name: user.name, bio: user.bio, avatar: user.avatar, messages: await openRows(await query("SELECT text,at FROM msgs WHERE uid=$1", user.id).all(), () => "msg:" + user.id) });
   if (path === "account" && method === "DELETE") {
     await limit("del" + user.id, 5, 900);
     if (await pbkdf(str(body.password, 10, 128), user.salt) !== user.hash) throw new Fail("Mot de passe incorrect.");
-    await batch([...["msgs", "blocks", "reports", "sessions", "styles"].map(t => query(`DELETE FROM ${t} WHERE uid=$1`, user.id)), query("DELETE FROM users WHERE id=$1", user.id)]);
+    await batch([...["msgs", "blocks", "reports", "sessions", "styles", "rcv", "old_pseudos"].map(t => query(`DELETE FROM ${t} WHERE uid=$1`, user.id)), query("DELETE FROM dms WHERE a=$1 OR b=$1", user.id), query("DELETE FROM dm_blocks WHERE uid=$1 OR peer=$1", user.id), query("DELETE FROM users WHERE id=$1", user.id)]);
     return logout();
   }
   throw new Fail("Introuvable", 404);
@@ -217,7 +222,7 @@ async function api(req, env, path) {
 async function handle(req) {
   const env = process.env, path = new URL(req.url, "http://x").searchParams.get("p") || "";
   try {
-    if (!env.APP_SECRET || !env.DATABASE_URL || !env.TURNSTILE_SECRET) throw new Error("Variables d’environnement manquantes");
+    if (!env.APP_SECRET || !env.DATABASE_URL || !env.TURNSTILE_SECRET || !env.MSG_KEY) throw new Error("Variables d’environnement manquantes");
     sql ||= neon(env.DATABASE_URL);
 
     if (path === "cron") {
@@ -227,6 +232,7 @@ async function handle(req) {
         query("DELETE FROM sessions WHERE exp<$1", t),
         query("DELETE FROM rate WHERE reset<$1", t),
         query("DELETE FROM msgs WHERE at<$1", t - 365 * DAY),
+        query("DELETE FROM dms WHERE at<$1", t - 365 * DAY),
       ]);
       return json({ ok: 1 });
     }
