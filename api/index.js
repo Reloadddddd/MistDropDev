@@ -111,12 +111,68 @@ async function notify(uid, env, host) {
   for (const endpoint of dead) await query("DELETE FROM push WHERE endpoint=$1", endpoint).run();
 }
 
-let pushTable;
-async function ensurePushTable() {
-  try {
-    await sql.query("CREATE TABLE IF NOT EXISTS push(endpoint TEXT PRIMARY KEY, uid INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, at INTEGER NOT NULL)");
-    await sql.query("CREATE INDEX IF NOT EXISTS push_uid ON push(uid)");
-  } catch (e) { pushTable = null; console.error("table push", e.message); }
+let schema;
+// Crée les tables et colonnes manquantes au démarrage (ne supprime jamais de données)
+async function ensureSchema() {
+  for (const q of [
+    "CREATE TABLE IF NOT EXISTS users(id SERIAL PRIMARY KEY, pseudo TEXT, hash TEXT, salt TEXT, rec TEXT, created BIGINT, received INTEGER DEFAULT 0, ranked INTEGER DEFAULT 0, open INTEGER DEFAULT 1, words TEXT DEFAULT '', prompt TEXT DEFAULT '')",
+    "CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, uid INTEGER REFERENCES users(id) ON DELETE CASCADE, exp BIGINT)",
+    "CREATE TABLE IF NOT EXISTS rate(k TEXT PRIMARY KEY, n INTEGER, reset BIGINT)",
+    "CREATE TABLE IF NOT EXISTS msgs(id SERIAL PRIMARY KEY, uid INTEGER REFERENCES users(id) ON DELETE CASCADE, text TEXT, sender TEXT, at BIGINT, seen INTEGER DEFAULT 0, fav INTEGER DEFAULT 0, arch INTEGER DEFAULT 0)",
+    "CREATE TABLE IF NOT EXISTS rcv(uid INTEGER REFERENCES users(id) ON DELETE CASCADE, sender TEXT, at BIGINT)",
+    "CREATE TABLE IF NOT EXISTS blocks(uid INTEGER REFERENCES users(id) ON DELETE CASCADE, sender TEXT)",
+    "CREATE TABLE IF NOT EXISTS reports(id SERIAL PRIMARY KEY, uid INTEGER REFERENCES users(id) ON DELETE SET NULL, text TEXT, sender TEXT, at BIGINT)",
+    "CREATE TABLE IF NOT EXISTS styles(uid INTEGER REFERENCES users(id) ON DELETE CASCADE, name TEXT, data TEXT, at BIGINT)",
+    "CREATE TABLE IF NOT EXISTS push(endpoint TEXT PRIMARY KEY, uid INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, at BIGINT NOT NULL)",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS pseudo TEXT",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS hash TEXT",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS salt TEXT",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS rec TEXT",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS created BIGINT",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS received INTEGER DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS ranked INTEGER DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS open INTEGER DEFAULT 1",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS words TEXT DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS prompt TEXT DEFAULT ''",
+    "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS uid INTEGER REFERENCES users(id) ON DELETE CASCADE",
+    "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS exp BIGINT",
+    "ALTER TABLE rate ADD COLUMN IF NOT EXISTS n INTEGER",
+    "ALTER TABLE rate ADD COLUMN IF NOT EXISTS reset BIGINT",
+    "ALTER TABLE msgs ADD COLUMN IF NOT EXISTS uid INTEGER REFERENCES users(id) ON DELETE CASCADE",
+    "ALTER TABLE msgs ADD COLUMN IF NOT EXISTS text TEXT",
+    "ALTER TABLE msgs ADD COLUMN IF NOT EXISTS sender TEXT",
+    "ALTER TABLE msgs ADD COLUMN IF NOT EXISTS at BIGINT",
+    "ALTER TABLE msgs ADD COLUMN IF NOT EXISTS seen INTEGER DEFAULT 0",
+    "ALTER TABLE msgs ADD COLUMN IF NOT EXISTS fav INTEGER DEFAULT 0",
+    "ALTER TABLE msgs ADD COLUMN IF NOT EXISTS arch INTEGER DEFAULT 0",
+    "ALTER TABLE rcv ADD COLUMN IF NOT EXISTS uid INTEGER REFERENCES users(id) ON DELETE CASCADE",
+    "ALTER TABLE rcv ADD COLUMN IF NOT EXISTS sender TEXT",
+    "ALTER TABLE rcv ADD COLUMN IF NOT EXISTS at BIGINT",
+    "ALTER TABLE blocks ADD COLUMN IF NOT EXISTS uid INTEGER REFERENCES users(id) ON DELETE CASCADE",
+    "ALTER TABLE blocks ADD COLUMN IF NOT EXISTS sender TEXT",
+    "ALTER TABLE reports ADD COLUMN IF NOT EXISTS uid INTEGER REFERENCES users(id) ON DELETE SET NULL",
+    "ALTER TABLE reports ADD COLUMN IF NOT EXISTS text TEXT",
+    "ALTER TABLE reports ADD COLUMN IF NOT EXISTS sender TEXT",
+    "ALTER TABLE reports ADD COLUMN IF NOT EXISTS at BIGINT",
+    "ALTER TABLE styles ADD COLUMN IF NOT EXISTS uid INTEGER REFERENCES users(id) ON DELETE CASCADE",
+    "ALTER TABLE styles ADD COLUMN IF NOT EXISTS name TEXT",
+    "ALTER TABLE styles ADD COLUMN IF NOT EXISTS data TEXT",
+    "ALTER TABLE styles ADD COLUMN IF NOT EXISTS at BIGINT",
+    "CREATE UNIQUE INDEX IF NOT EXISTS users_u ON users(pseudo)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS rate_u ON rate(k)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS blocks_u ON blocks(uid,sender)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS styles_u ON styles(uid,name)",
+    "CREATE INDEX IF NOT EXISTS msgs_uid ON msgs(uid)",
+    "CREATE INDEX IF NOT EXISTS push_uid ON push(uid)",
+    `DO $$ DECLARE r record; BEGIN
+  FOR r IN SELECT table_name t, column_name c FROM information_schema.columns
+    WHERE table_schema = current_schema() AND is_nullable = 'NO' AND column_default IS NULL AND ((table_name = 'users' AND column_name NOT IN ('id','pseudo','hash','salt','rec','created','received','ranked','open','words','prompt')) OR (table_name = 'sessions' AND column_name NOT IN ('token','uid','exp')) OR (table_name = 'rate' AND column_name NOT IN ('k','n','reset')) OR (table_name = 'msgs' AND column_name NOT IN ('id','uid','text','sender','at','seen','fav','arch')) OR (table_name = 'rcv' AND column_name NOT IN ('uid','sender','at')) OR (table_name = 'blocks' AND column_name NOT IN ('uid','sender')) OR (table_name = 'reports' AND column_name NOT IN ('id','uid','text','sender','at')) OR (table_name = 'styles' AND column_name NOT IN ('uid','name','data','at')) OR (table_name = 'push' AND column_name NOT IN ('endpoint','uid','p256dh','auth','at')))
+  LOOP BEGIN EXECUTE format('ALTER TABLE %I ALTER COLUMN %I DROP NOT NULL', r.t, r.c); EXCEPTION WHEN others THEN NULL; END; END LOOP;
+END $$`,
+  ]) {
+    try { await sql.query(q); }
+    catch (e) { schema = null; console.error("schema", e.code || "", e.message); }
+  }
 }
 
 async function api(req, env, path) {
@@ -356,8 +412,8 @@ async function handle(req) {
     const missing = ["APP_SECRET", "DATABASE_URL", "TURNSTILE_SECRET"].filter(k => !env[k]);
     if (missing.length) throw new Fail("Configuration manquante sur Vercel : " + missing.join(", "), 500);
     sql ||= neon(env.DATABASE_URL);
-    pushTable ||= ensurePushTable();
-    await pushTable;
+    schema ||= ensureSchema();
+    await schema;
 
     if (path === "cron") {
       if (!env.CRON_SECRET || !same(req.headers.get("authorization") || "", "Bearer " + env.CRON_SECRET)) return json({ error: "Refusé" }, 401);
@@ -373,7 +429,7 @@ async function handle(req) {
     return await api(req, env, path);
   } catch (e) {
     if (!e.status) console.error(e);
-    return json({ error: e.status ? e.message : "Erreur serveur" }, e.status || 500);
+    return json({ error: e.status ? e.message : "Erreur serveur" + (e.code ? " (code " + e.code + ")" : "") }, e.status || 500);
   }
 }
 export const GET = handle, POST = handle, DELETE = handle;
