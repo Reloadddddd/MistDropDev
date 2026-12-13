@@ -1,30 +1,21 @@
 {
-  "v": "2026.12.13-5",
+  "v": "2026.12.13-6",
   "releases": [
     {
-      "v": "2026.12.13-5",
+      "v": "2026.12.13-6",
       "notes": [
         "Partage direct en image dans Snapchat, Instagram, WhatsApp, X, TikTok et Telegram",
         "Ton lien est écrit sur l’image, copié et ajouté au texte envoyé",
-        "Nouvelle fenêtre d’options : image ou message, avec le lien inclus",
-        "Format Story ou Carré pour tes images",
-        "4 styles d’image : Sombre, Clair, Aurore et Couleur du réseau",
+        "Fenêtre d’options : image ou message, avec le lien inclus",
+        "Format Story ou Carré, 4 styles d’image",
         "Messages prêts à envoyer, modifiables, avec aperçu",
         "Envoi aussi par Messenger, SMS, e-mail et Facebook",
-        "Autocollant lien à enregistrer pour l’ajouter en sticker",
+        "Autocollant lien à ajouter en sticker",
         "Guide pour mettre le lien dans Instagram, Snapchat et TikTok",
         "Partage rapide et message de partage dans les réglages",
-        "Mise à jour : liste des nouveautés et bouton pour relancer",
-        "L’app reprend exactement là où tu t’étais arrêté, brouillons compris",
-        "Popup de téléchargement supprimée, plus de bouton Télécharger dans l’app",
-        "Thème clair ou sombre appliqué dès l’ouverture, sans clignotement"
-      ]
-    },
-    {
-      "v": "2026.12.13-4",
-      "notes": [
-        "Partage direct en image dans Snapchat, Instagram et les autres, comme avant",
-        "Popup Android du bas supprimée"
+        "Mise à jour avec liste des nouveautés et relance",
+        "L’app reprend exactement là où tu t’étais arrêté",
+        "Popup de téléchargement supprimée"
       ]
     }
   ]
