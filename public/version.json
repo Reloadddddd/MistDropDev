@@ -1,6 +1,7 @@
 {
-  "v": "2026.12.13-18",
+  "v": "2026.12.13-19",
   "releases": [
+    { "v": "2026.12.13-19", "notes": ["Amis et groupes jusqu’à 200 membres", "Photo et logo depuis la galerie", "Messagerie plus fluide"] },
     { "v": "2026.12.13-18", "notes": ["Messages chiffrés et sécurité renforcée"] },
     { "v": "2026.12.13-17", "notes": ["Messagerie et Profil dans la barre du bas", "Profil personnalisable : photo, pseudo, nom et bio"] },
     { "v": "2026.12.13-16", "notes": ["Classement hebdomadaire, mensuel et général", "Messagerie privée entre membres"] },

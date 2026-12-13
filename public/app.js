@@ -733,7 +733,7 @@ function activity(list) {
 
 /* ───────── navigation (menu en haut) ───────── */
 const NAV = [["jouer", "/jouer", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["share", null, ICONS.share, "Partager"], ["chat", "/messages", '<path d="M3 5h13v9H8l-5 4z"/><path d="M16 9h5v12l-4-3h-7v-4"/>', "Messages"], ["profil", "/profil", ICONS.user, "Profil"]];
-const navKey = () => { const s = location.pathname.split("/")[1]; return s === "messages" ? "chat" : ["profil", "reglages", "perso", "classement"].includes(s) ? "profil" : s; };
+const navKey = () => { const s = location.pathname.split("/")[1]; return ["messages", "amis", "groupes", "groupe"].includes(s) ? "chat" : ["profil", "reglages", "perso", "classement"].includes(s) ? "profil" : s; };
 const nav = () => {
   const cur = navKey(), unread = cfg.user?.unread || 0;
   const badge = () => unread ? h("i", { className: "nb" }, unread > 9 ? "9+" : String(unread)) : null;
@@ -1105,7 +1105,7 @@ const views = {
     const f = h("form", { className: "sf", onsubmit: act(async e => { await api("drop/" + p.pseudo, "POST", { ...Object.fromEntries(new FormData(e.target)), t: Date.now() - t0 }); sfx.send(); store.set(dk, ""); sent(); }) },
       sticker(HEAD, qPrompt(p.prompt)), ideas, text, hp, count, send, h("p", { className: "note" }, ico(ICONS.lock), "Anonyme, sans inscription"));
     box.append(h("div", { className: "phead" }, av(p), h("div", {}, h("b", {}, p.name || "@" + p.pseudo), h("span", {}, p.bio || "Reçoit tes messages anonymes"))), p.open ? f : h("p", { className: "pad muted" }, "Cette boîte est fermée."));
-    return [box, cfg.user && cfg.user.pseudo !== p.pseudo && link("Message privé (avec ton pseudo)", "/messages/" + p.pseudo, "btn"), blk("Toi aussi", lst(lrow(ICONS.link, "Créer mon lien", "Gratuit, en 30 secondes", "/age"), lrow(ICONS.shield, "Règles et confidentialité", null, "/confidentialite")))];
+    return [box, cfg.user && cfg.user.pseudo !== p.pseudo && btn("Ajouter en ami", async () => { await api("friends/" + p.pseudo + "/add", "POST"); toast("Demande envoyée"); }, "btn"), cfg.user && cfg.user.pseudo !== p.pseudo && link("Message privé (avec ton pseudo)", "/messages/" + p.pseudo, "btn"), blk("Toi aussi", lst(lrow(ICONS.link, "Créer mon lien", "Gratuit, en 30 secondes", "/age"), lrow(ICONS.shield, "Règles et confidentialité", null, "/confidentialite")))];
   },
 
   async getapp() {
@@ -1273,7 +1273,7 @@ async function start() {
       else history.replaceState(null, "", "/jouer");
     }
     const p = location.pathname, seg = p.split("/").filter(Boolean), s0 = seg[0] || "";
-    const authed = ["jouer", "boite", "reglages", "perso", "classement", "messages", "profil"].includes(s0), steps = ["age", "plateforme", "pseudo", "motdepasse", "connexion", "inscription"].includes(s0);
+    const authed = ["jouer", "boite", "reglages", "perso", "classement", "messages", "profil", "amis", "groupes", "groupe"].includes(s0), steps = ["age", "plateforme", "pseudo", "motdepasse", "connexion", "inscription"].includes(s0);
     if (authed && !cfg.user) return go("/connexion");
     if (cfg.user && steps) return go("/jouer");
     if (s0 === "inscription") return go("/age");
@@ -1282,7 +1282,7 @@ async function start() {
     if (s0 === "motdepasse" && !/^[a-z0-9_]{3,20}$/.test(ob.pseudo)) return go("/pseudo");
 
     const V = p.startsWith("/@") ? () => views.profile(decodeURIComponent(p.slice(2)))
-      : { profil: views.myprofile, classement: views.ranking, messages: () => seg[1] ? views.chat(seg[1]) : views.chats(), "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, jouer: views.play, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), reglages: views.settings, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits, perso: views.perso }[s0] || views.splash;
+      : { amis: views.friends, groupes: views.groups, groupe: () => views.group(seg[1]), profil: views.myprofile, classement: views.ranking, messages: () => seg[1] ? views.chat(seg[1]) : views.chats(), "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, jouer: views.play, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), reglages: views.settings, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits, perso: views.perso }[s0] || views.splash;
     const view = await V(), list = (Array.isArray(view) ? view : [view]).filter(Boolean);
     const same = shownPath === p, y = scrollY; shownPath = p;
     (same ? fn => fn() : swap)(() => {
@@ -1418,7 +1418,7 @@ views.myprofile = async () => {
   const form = h("form", { className: "card", onsubmit: act(async () => {
     await api("profile", "POST", { pseudo: pseudo.value, name: name.value, bio: bio.value, avatar, password: pw.value });
     cfg = await api("config"); toast("Profil enregistré"); await start();
-  }) }, h("h3", {}, "Personnaliser"), preview, field("Photo (visible par tous)", file), logos,
+  }) }, h("h3", {}, "Personnaliser"), preview, picker("Choisir une photo ou un logo dans la galerie", setAv), logos,
     field("Pseudo", pseudo), field("Nom affiché", name), field("Bio", bio),
     field("Mot de passe (seulement pour changer de pseudo)", pw),
     h("p", { className: "hint left" }, "Changer de pseudo change ton lien : l’ancien ne marchera plus."),
@@ -1437,4 +1437,88 @@ views.myprofile = async () => {
       lrow(ICONS.set, "Réglages et mot de passe", null, "/reglages"), lrow(ICONS.heart, "Soutenir MistDrop", null, "/dons"),
       lrow(ICONS.shield, "Règles et confidentialité", null, "/confidentialite")),
     btn("Se déconnecter", async () => { await api("logout", "POST"); await go("/"); }, "pillbtn soft")];
+};
+
+/* Amis et groupes */
+const post = (path, body = {}) => api(path, "POST", body);
+const tabsBar = on => h("div", { className: "seg" }, ...[["messages", "Privés"], ["groupes", "Groupes"], ["amis", "Amis"]].map(([k, l]) => h("a", { href: "/" + k, className: k === on ? "on" : "" }, l)));
+const picker = (label, onPick) => {
+  const input = h("input", { type: "file", accept: "image/*", onchange: act(async () => {
+    const f = input.files[0]; if (!f) return;
+    const img = await createImageBitmap(f).catch(() => { throw new Error("Image illisible. Essaie un JPG ou un PNG."); });
+    const s = Math.min(img.width, img.height);
+    onPick(toAvatar(x => x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 128, 128)));
+  }) });
+  return h("label", { className: "btn pick" }, label, input);
+};
+const person = (u, ...actions) => h("div", { className: "rkrow" }, av(u), h("a", { className: "rkwho", href: "/@" + u.pseudo }, u.name || "@" + u.pseudo, h("small", {}, "@" + u.pseudo)), ...actions);
+const small = (label, fn) => btn(label, fn, "mini");
+const listOf = (rows, empty) => h("div", { className: "rk" }, ...(rows.length ? rows : [h("p", { className: "muted" }, empty)]));
+const checks = friends => {
+  const boxes = friends.map(f => h("input", { type: "checkbox", value: f.pseudo }));
+  return { el: listOf(friends.map((f, i) => h("label", { className: "rkrow" }, av(f), h("span", { className: "rkwho" }, "@" + f.pseudo), boxes[i])), "Ajoute d’abord des amis."), values: () => boxes.filter(b => b.checked).map(b => b.value) };
+};
+const groupForm = (g, submit, label, extra) => {
+  let logo = g.logo;
+  const prev = h("div", {}, av({ pseudo: g.name || "G", avatar: logo }, "xl"));
+  const name = h("input", { value: g.name, placeholder: "Nom du groupe", ariaLabel: "Nom du groupe", maxLength: 40, required: true });
+  return h("form", { className: "card", onsubmit: act(() => submit({ name: name.value, logo })) }, prev,
+    picker("Choisir un logo dans la galerie", v => { logo = v; prev.replaceChildren(av({ pseudo: "G", avatar: v }, "xl")); }), name, extra, h("button", { className: "pillbtn pri" }, label));
+};
+
+const privateChats = views.chats;
+views.chats = async () => { const v = await privateChats(); v.splice(2, 0, tabsBar("messages")); return v; };
+
+views.friends = async () => {
+  const d = await api("friends"), go2 = (p, a) => async () => { await post("friends/" + p + "/" + a); await start(); };
+  const who = h("input", { placeholder: "Pseudo à ajouter", ariaLabel: "Pseudo", maxLength: 21, required: true });
+  return [nav(), ttl("Amis"), tabsBar("amis"),
+    h("form", { className: "dmform", onsubmit: act(async () => { await post("friends/" + encodeURIComponent(who.value.trim().replace(/^@/, "")) + "/add"); toast("Demande envoyée"); await start(); }) }, who, h("button", { className: "pillbtn pri" }, "Ajouter")),
+    d.incoming.length ? h("div", { className: "rk" }, sec("Demandes reçues"), ...d.incoming.map(u => person(u, small("Accepter", go2(u.pseudo, "accept")), small("Refuser", go2(u.pseudo, "remove"))))) : null,
+    listOf(d.friends.map(u => person(u, link("Écrire", "/messages/" + u.pseudo, "mini"), small("Retirer", go2(u.pseudo, "remove")))), "Pas encore d’amis. Ajoute quelqu’un avec son pseudo."),
+    d.outgoing.length ? h("div", { className: "rk" }, sec("En attente"), ...d.outgoing.map(u => person(u, small("Annuler", go2(u.pseudo, "remove"))))) : null];
+};
+
+views.groups = async () => {
+  const [list, d] = await Promise.all([api("groups"), api("friends")]), pick = checks(d.friends);
+  const form = groupForm({ name: "", logo: "" }, async o => { const r = await post("groups", { ...o, members: pick.values() }); await go("/groupe/" + r.id); }, "Créer le groupe", pick.el);
+  return [nav(), ttl("Groupes"), tabsBar("groupes"),
+    listOf(list.map(g => h("a", { href: "/groupe/" + g.id, className: "rkrow" }, av({ pseudo: g.name, avatar: g.logo }), h("span", { className: "rkwho" }, g.name, h("small", {}, plural(g.members, "membre", "membres"))), g.unread ? h("i", { className: "nbx" }, String(g.unread)) : null)), "Aucun groupe pour l’instant."),
+    h("details", {}, h("summary", { className: "btn" }, "Nouveau groupe"), form)];
+};
+
+views.group = async id => {
+  const path = "group/" + parseInt(id, 10), box = h("div", { className: "dmbox" });
+  let d = await api(path), last = -1;
+  cfg = await api("config");
+  const draw = () => {
+    const newest = d.rows.at(-1)?.id || 0; if (newest === last) return; last = newest;
+    box.replaceChildren(...d.rows.map(m => h("p", { className: "bub" + (m.mine ? " mine" : "") }, m.mine ? null : h("b", {}, "@" + m.pseudo), m.text, h("small", {}, when(m.at)))));
+    requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+  };
+  draw();
+  const text = h("input", { maxLength: 500, required: true, placeholder: "Ton message", ariaLabel: "Message", autocomplete: "off" });
+  const form = h("form", { className: "composer", onsubmit: act(async () => { await post(path, { text: text.value }); text.value = ""; d = await api(path); draw(); }) }, text, h("button", { className: "pillbtn pri" }, "Envoyer"));
+  const timer = setInterval(async () => {
+    if (!box.isConnected) return clearInterval(timer);
+    if (!document.hidden) try { d = await api(path); draw(); } catch { /* réessai au prochain tour */ }
+  }, 5000);
+  const panel = h("div", { className: "rk" });
+  const manage = async () => {
+    const [members, f] = await Promise.all([api(path + "/members"), api("friends")]);
+    const run = (a, body) => async () => { await post(path + "/" + a, body); await manage(); };
+    const inside = new Set(members.map(m => m.pseudo)), pick = checks(f.friends.filter(x => !inside.has(x.pseudo)));
+    panel.replaceChildren(
+      ...(d.staff ? [groupForm(d, async o => { await post(path + "/edit", o); await start(); }, "Enregistrer"), sec("Ajouter des amis"), pick.el, btn("Ajouter au groupe", () => run("add", { members: pick.values() })(), "pillbtn soft")] : []),
+      sec("Membres", String(members.length)),
+      ...members.map(m => person(m, h("small", {}, m.chief ? "Chef" : m.admin ? "Admin" : ""),
+        d.chief && !m.chief ? small(m.admin ? "Retirer admin" : "Nommer admin", run("admin", { pseudo: m.pseudo })) : null,
+        d.staff && !m.chief && m.pseudo !== cfg.user.pseudo ? small("Exclure", run("kick", { pseudo: m.pseudo })) : null)),
+      btn("Signaler le groupe", async () => { await post(path + "/report"); toast("Signalement envoyé"); }, "pillbtn soft"),
+      btn("Quitter le groupe", async () => { await post(path + "/leave"); await go("/groupes"); }, "pillbtn soft"),
+      ...(d.chief ? [h("details", {}, h("summary", { className: "btn" }, "Supprimer le groupe"), btn("Confirmer la suppression", async () => { await post(path + "/delete"); await go("/groupes"); }, "pillbtn pri"))] : []));
+  };
+  const head = h("div", { className: "ghead" }, link("‹", "/groupes", "mini"), av({ pseudo: d.name, avatar: d.logo }), h("h1", {}, d.name),
+    small("Infos", async () => { if (panel.childElementCount) panel.replaceChildren(); else { await manage(); panel.scrollIntoView({ behavior: "smooth" }); } }));
+  return [nav(), head, box, form, panel];
 };
