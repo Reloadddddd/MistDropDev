@@ -521,3 +521,14 @@ body:not(.app):not(.step) main.page,body:not(.app):not(.step) main.narrow{margin
   [data-v=profile] .sf .chips{display:none}
   [data-v=profile] .sf textarea{min-height:60px}
 }
+
+.ask{position:fixed;z-index:60;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:400px;margin:auto;padding:20px;display:grid;gap:10px;background:var(--s1);border:1px solid var(--acc);border-radius:26px;box-shadow:0 24px 60px rgba(0,0,0,.5);animation:askin .5s var(--spring)}
+.ask h2,.ask p{margin:0}.ask p{color:var(--mut)}
+.ask-demo{display:flex;gap:12px;align-items:center;padding:12px;background:var(--s2);border-radius:18px;font-size:13px}
+.ask-demo img{width:40px;height:40px;border-radius:11px}.ask-demo b{display:block}
+.pri{box-shadow:0 8px 28px var(--soft),0 0 0 4px var(--soft)}
+.pri:active{transform:scale(.97)}
+.pop{animation:ping 1.8s var(--ease) 3}
+@keyframes askin{from{opacity:0;transform:translateY(40px)}}
+@keyframes ping{50%{transform:scale(1.1)}}
+@media (prefers-reduced-motion:reduce){.ask,.pop{animation:none}}

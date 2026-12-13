@@ -1,4 +1,4 @@
-const C = "md-v26";
+const C = "md-v27";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener("fetch", e => {
@@ -18,6 +18,7 @@ self.addEventListener("push", e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch {  }
   const n = Math.max(1, +d.n || 1);
   e.waitUntil(Promise.all([
+    clients.matchAll({ type: "window" }).then(l => l.forEach(c => c.postMessage("new"))),
     self.registration.showNotification("MistDrop", {
       body: n > 1 ? n + " messages non lus" : "Tu as un nouveau message anonyme",
       icon: "/icon-192.png", badge: "/icon-192.png", tag: "msg", renotify: true, lang: "fr", data: { url: d.url || "/boite" },

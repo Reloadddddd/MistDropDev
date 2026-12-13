@@ -39,7 +39,7 @@ public class PollJob extends JobService {
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build());
     }
     static void reset(Context c) { prefs(c).edit().putInt("last", 0).apply(); }
-    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("md", MODE_PRIVATE); }
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences("md", MODE_PRIVATE); }
 
     @Override public boolean onStartJob(JobParameters p) {
         new Thread(() -> { try { check(this); } catch (Exception ignored) { } jobFinished(p, false); }).start();
@@ -47,7 +47,7 @@ public class PollJob extends JobService {
     }
     @Override public boolean onStopJob(JobParameters p) { return true; }
 
-    static void check(Context c) throws Exception {
+    static synchronized void check(Context c) throws Exception {
         String cookies = CookieManager.getInstance().getCookie(BuildConfig.SITE_URL);
         if (cookies == null || !cookies.contains("s=")) return;            // pas connecté
         HttpURLConnection h = (HttpURLConnection) new URL(BuildConfig.SITE_URL + "/api/config").openConnection();
@@ -59,7 +59,7 @@ public class PollJob extends JobService {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         int unread = user == null ? 0 : user.optInt("unread", 0), last = prefs(c).getInt("last", 0);
         if (unread == 0) { nm.cancel(NOTIF_ID); prefs(c).edit().putInt("last", 0).apply(); return; }
-        if (unread == last) return;
+        if (unread == last || !prefs(c).getBoolean("alerts", true)) return;
         prefs(c).edit().putInt("last", unread).apply();
         show(c, nm, unread, unread > last);
     }

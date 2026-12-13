@@ -71,6 +71,12 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
         PollJob.schedule(this);
+        LiveService.start(this);
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        if (!pm.isIgnoringBatteryOptimizations(getPackageName()) && !PollJob.prefs(this).getBoolean("battery", false)) {
+            PollJob.prefs(this).edit().putBoolean("battery", true).apply();
+            try { startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException ignored) { }
+        }
 
         if (b != null) web.restoreState(b); else web.loadUrl(target(getIntent()));
     }
@@ -84,11 +90,6 @@ public class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); web.loadUrl(target(i)); }
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
-    @Override protected void onResume() {
-        super.onResume();
-        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(PollJob.NOTIF_ID);   // l'utilisateur est dans l'app
-        PollJob.reset(this);
-    }
     @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); }
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 
@@ -109,6 +110,15 @@ public class MainActivity extends Activity {
                     else startActivity(Intent.createChooser(i, "Partager"));
                 });
             } catch (Exception e) { runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Partage impossible", android.widget.Toast.LENGTH_SHORT).show()); }
+        }
+        @JavascriptInterface public void setAlerts(boolean on) {
+            PollJob.prefs(MainActivity.this).edit().putBoolean("alerts", on).apply();
+            runOnUiThread(() -> {
+                if (!on) { stopService(new Intent(MainActivity.this, LiveService.class)); ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(PollJob.NOTIF_ID); return; }
+                LiveService.start(MainActivity.this);
+                if (!((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).areNotificationsEnabled())
+                    startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+            });
         }
         @JavascriptInterface public void shareText(String title, String text) {
             Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);

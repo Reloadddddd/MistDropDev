@@ -1,6 +1,13 @@
 {
-  "v": "2026.12.13-27",
+  "v": "2026.12.13-28",
   "releases": [
+    {
+      "v": "2026.12.13-28",
+      "notes": [
+        "Les nouveaux messages arrivent en quelques secondes, sans recharger",
+        "Notifications sur Android, ordinateur et téléphone, avec une demande claire à l’activation"
+      ]
+    },
     {
       "v": "2026.12.13-27",
       "notes": [

@@ -171,7 +171,7 @@ function noteUnread(c) {
   if (grew) {
     toast("Nouveau message anonyme");
   }
-  if (!document.hidden && "Notification" in window && navigator.serviceWorker)
+  if (c.user && !n && "Notification" in window && navigator.serviceWorker)
     navigator.serviceWorker.ready.then(r => r.getNotifications({ tag: "msg" })).then(l => l.forEach(x => x.close())).catch(() => { });
   lastUnread = c.user ? n : null;
   if (n) navigator.setAppBadge?.(n); else navigator.clearAppBadge?.();
@@ -185,17 +185,28 @@ function liveInit() {
     try {
       const c = await api("config"); if (!c.user) return;
       cfg = c; const grew = noteUnread(c); refreshNav();
-      if (grew) { cache.delete("inbox"); if (["/boite", "/accueil"].includes(location.pathname)) start(); }
+      if (grew) { cache.delete("inbox"); await api("inbox").catch(() => { }); if (["/boite", "/accueil"].includes(location.pathname)) start(); }
     } catch {  }
   };
-  liveT = setInterval(() => { if (!document.hidden) poll(); }, 15000);
+  liveT = setInterval(() => { if (!document.hidden) poll(); }, 3000);
+  navigator.serviceWorker?.addEventListener("message", e => { if (e.data === "new") poll(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 }
 let pushFor = "";
 const b64u = v => Uint8Array.from(atob((v + "=".repeat((4 - v.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 const sameKey = (a, b) => { a = new Uint8Array(a); return a.length === b.length && a.every((x, i) => x === b[i]); };
 const pushOK = () => !native && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-const alertsOn = () => store.get("alerts") !== "0" && (!!native || (pushOK() && Notification.permission === "granted"));
+function askAlerts() {
+  if (!pushOK() || !cfg?.user || !cfg.vapid || Notification.permission !== "default" || document.querySelector(".ask") || Date.now() - (+store.get("askLater") || 0) < 864e5) return;
+  const box = h("aside", { className: "ask" },
+    h("div", { className: "ask-demo" }, h("img", { src: "/icon-192.png", alt: "" }), h("span", {}, h("b", {}, "MistDrop"), "Tu as un nouveau message anonyme")),
+    h("h2", {}, "Quelqu’un va t’écrire"),
+    h("p", {}, "Active les notifications pour le savoir tout de suite, même site fermé."),
+    pbtn("Activer les notifications", async () => { box.remove(); store.set("alerts", "1"); await pushOn(); pushFor = cfg.user.pseudo; toast("Notifications activées"); await start(); }, "pri", ICONS.bell),
+    pbtn("Plus tard", async () => { store.set("askLater", String(Date.now())); box.remove(); }, "soft"));
+  document.body.append(box);
+}
+const alertsOn = () => store.get("alerts") !== "0" && ((!!native && store.get("alerts") !== "0") || (pushOK() && Notification.permission === "granted"));
 async function pushSub(create) {
   const reg = await navigator.serviceWorker.ready, key = b64u(cfg.vapid);
   let sub = await reg.pushManager.getSubscription();
@@ -910,7 +921,8 @@ const views = {
         open(ICONS.shield, "Mots bloqués", sv(nWords ? plural(nWords, "mot", "mots") : "Aucun"), wordsPanel),
         toggleRow(ICONS.bell, "Alertes", "Notification dès qu’on t’écrit, même app fermée", alertsOn(), async v => {
           if (native) { store.set("alerts", v ? "1" : "0"); return; }
-          if (v) { await pushOn(); store.set("alerts", "1"); pushFor = cfg.user.pseudo; toast("Alertes activées"); }
+          if (native) { native.setAlerts?.(v); store.set("alerts", v ? "1" : "0"); toast(v ? "Alertes activées" : "Alertes désactivées"); }
+          else if (v) { await pushOn(); store.set("alerts", "1"); pushFor = cfg.user.pseudo; toast("Alertes activées"); }
           else { store.set("alerts", "0"); await pushOff(); toast("Alertes désactivées"); }
         }))),
       blk("Ma story", lst(lrow(ICONS.palette, "Personnaliser ma story", "Couleurs, photo et polices", "/perso"))),
@@ -1154,7 +1166,7 @@ async function start() {
   try {
     if (!cfg) cfg = await api("config");
     if (!cfg.human) return swap(gate);
-    noteUnread(cfg); if (cfg.user) { liveInit(); api("inbox").catch(() => { }); if (pushFor !== cfg.user.pseudo) { pushFor = cfg.user.pseudo; pushSync(); } }
+    noteUnread(cfg); if (cfg.user) { liveInit(); setTimeout(askAlerts, 900); api("inbox").catch(() => { }); if (pushFor !== cfg.user.pseudo) { pushFor = cfg.user.pseudo; pushSync(); } }
     const first = !launched; launched = true;
     store.set("ob", cfg.user ? "" : JSON.stringify({ m: ob.m, y: ob.y, ageOk: ob.ageOk, plat: ob.plat, pseudo: ob.pseudo }));
     if (location.pathname === "/" && cfg.user) {
