@@ -1,6 +1,19 @@
 {
-  "v": "2026.12.13-37",
+  "v": "2026.12.13-39",
   "releases": [
+    {
+      "v": "2026.12.13-39",
+      "notes": [
+        "Photo de profil toujours ronde et recadrée au centre"
+      ]
+    },
+    {
+      "v": "2026.12.13-38",
+      "notes": [
+        "Photo de profil : prends-la avec l’appareil photo ou choisis-la dans ta galerie, avec demande d’autorisation",
+        "Menu du bas en icônes seules"
+      ]
+    },
     {
       "v": "2026.12.13-37",
       "notes": [

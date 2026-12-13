@@ -587,3 +587,19 @@ body>footer{padding:34px 0 44px;line-height:2.1}
 .lc-nets{flex-wrap:nowrap;justify-content:space-between;gap:8px}.lc-nets>span{margin-right:0}.lc-nets .netb{width:40px;height:40px}
 .card.linkcard{padding:24px}
 .sv{max-width:34%}.srow .sl{flex:1 1 auto;min-width:96px}
+
+/* menu du bas : icônes seules */
+@media(max-width:899px){
+  .ni .nl,.ni.on .nl{display:none}
+  .ni,.ni.on{width:54px;min-width:54px;padding:0;justify-content:center}
+  .ni .ico{width:25px;height:25px}
+  .dtabs{gap:4px}
+  .nb{top:4px;right:4px}
+}
+.cam{width:100%;aspect-ratio:1;object-fit:cover;border-radius:28px;background:#000;transform:scaleX(-1);border:1px solid var(--line)}
+
+/* photo de profil : toujours un rond parfait, image recadrée au centre */
+.pav{overflow:visible;aspect-ratio:1;flex:none}
+.pav img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.pav .st{z-index:2}
+.pav.xl{width:112px;height:112px;margin-bottom:6px}

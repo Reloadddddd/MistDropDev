@@ -5,10 +5,49 @@ let mine = null;
 const avatar = (p, cls = "") => h("span", { className: "pav " + cls }, p?.avatar ? h("img", { src: p.avatar, alt: "" }) : (p?.name || p?.pseudo || "?")[0].toUpperCase(), h("i", { className: "st " + (p?.status || "online") }));
 const resize = (file, max, q) => new Promise((ok, ko) => {
   const img = new Image();
-  img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = img.width * k; c.height = img.height * k; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); ok(c.toDataURL("image/jpeg", q)); };
+  img.onload = () => {
+    const side = Math.min(img.naturalWidth, img.naturalHeight), size = Math.min(max, side), c = document.createElement("canvas");
+    c.width = c.height = size;
+    c.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+    URL.revokeObjectURL(img.src); ok(c.toDataURL("image/jpeg", q));
+  };
   img.onerror = () => ko(new Error("Image illisible")); img.src = URL.createObjectURL(file);
 });
 const profileHead = p => (p = { ...p, name: p.name || "", activity: p.activity || "", bio: p.bio || "", avatar: p.avatar || "", status: STATUS[p.status] ? p.status : "online" }, h("section", { className: "card phero" }, avatar(p, "xl"), h("h2", {}, p.name || "@" + p.pseudo), h("small", {}, "@" + p.pseudo + " · " + STATUS[p.status]), p.activity ? h("span", { className: "chip" }, p.activity) : null, p.bio ? h("p", {}, p.bio) : null));
+
+/* Choix de la photo : appareil photo (demande l'autorisation) ou galerie */
+const CAMERA_ICON = '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.2" r="3.4"/>';
+const IMAGE_ICON = '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/>';
+const cropSquare = (src, w, h0, size, q) => { const c = document.createElement("canvas"), k = Math.min(w, h0); c.width = c.height = size; c.getContext("2d").drawImage(src, (w - k) / 2, (h0 - k) / 2, k, k, 0, 0, size, size); return c.toDataURL("image/jpeg", q); };
+function fromGallery(done) {
+  const input = h("input", { type: "file", accept: "image/*", hidden: true });
+  input.addEventListener("change", act(async () => { const f = input.files[0]; input.remove(); if (!f) return; closeSheet(); done(await resize(f, 192, .82)); }));
+  document.body.append(input); input.click();
+}
+async function fromCamera(done) {
+  if (!navigator.mediaDevices?.getUserMedia || !isSecureContext) { toast("Caméra indisponible ici, choisis une photo dans ta galerie"); return fromGallery(done); }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false }); }
+  catch (e) {
+    toast(e.name === "NotAllowedError" || e.name === "SecurityError" ? "Caméra refusée. Autorise-la dans les réglages, ou choisis dans ta galerie." : "Aucune caméra trouvée. Choisis dans ta galerie.");
+    return;
+  }
+  const stop = () => stream.getTracks().forEach(t => t.stop());
+  const video = h("video", { className: "cam", autoplay: true, playsInline: true, muted: true });
+  video.setAttribute("playsinline", ""); video.srcObject = stream; video.play().catch(() => { });
+  sheet("cam", "Prendre une photo", [video, h("p", { className: "hint" }, "Cadre ton visage au centre.")], { foot: [
+    pbtn("Prendre la photo", async () => {
+      if (!video.videoWidth) throw new Error("La caméra démarre, réessaie dans un instant.");
+      const v = cropSquare(video, video.videoWidth, video.videoHeight, 384, .85); stop(); closeSheet(); done(v);
+    }, "pri", CAMERA_ICON),
+    pbtn("Annuler", () => { stop(); closeSheet(); }, "soft")] });
+  const watch = setInterval(() => { if (!video.isConnected) { clearInterval(watch); stop(); } }, 400);
+}
+function photoSheet(done) {
+  sheet("photo", "Ajouter une photo", [
+    lst(srowBtn(CAMERA_ICON, "Prendre une photo", "Autorise l’appareil photo", () => fromCamera(done)),
+      srowBtn(IMAGE_ICON, "Choisir dans la galerie", "Autorise l’accès à tes photos", () => fromGallery(done)))]);
+}
 
 const PAGES = {
   top(shell, page) {
@@ -58,12 +97,9 @@ const PAGES = {
       bio.el.value.trim() ? h("p", {}, bio.el.value.trim()) : null].filter(Boolean));
 
     // photo
-    const fileIn = h("input", { type: "file", accept: "image/*", className: "visually-hidden", id: "f-photo", onchange: act(async e => {
-      const f = e.target.files[0]; if (!f) return;
-      pic = await resize(f, 192, .82); e.target.value = ""; paint(); photoRow(); toast("Photo prête, pense à enregistrer");
-    }) });
+    const choose = () => photoSheet(v => { pic = v; paint(); photoRow(); toast("Photo prête, pense à enregistrer"); });
     const photoRow = () => photo.replaceChildren(...[
-      h("label", { className: "pillbtn tonal", htmlFor: "f-photo" }, ico(CAM), pic ? "Changer la photo" : "Ajouter une photo"),
+      pbtn(pic ? "Changer la photo" : "Ajouter une photo", choose, "tonal", CAMERA_ICON),
       pic ? btn("Retirer", () => { pic = ""; paint(); photoRow(); }, "pillbtn ghostred") : null].filter(Boolean));
     const photo = h("div", { className: "photorow" });
     photoRow();
@@ -85,7 +121,7 @@ const PAGES = {
     const look = () => { const v = q.value.trim().replace(/^@/, "").toLowerCase(); if (v) go("/@" + encodeURIComponent(v) + "/profil"); };
 
     return [prev,
-      blk("Photo", card(photo, fileIn, h("p", { className: "hint left" }, "Une image carrée rend mieux. Elle est réduite automatiquement."))),
+      blk("Photo", card(photo, h("p", { className: "hint left" }, "Prends une photo ou choisis-en une. Elle est recadrée en carré et réduite automatiquement."))),
       blk("Informations", card(name.box, activity.box, bio.box)),
       blk("Présence", card(seg)),
       save,
