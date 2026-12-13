@@ -85,10 +85,11 @@ async function api(req, env, path) {
 
   /* config + CAPTCHA */
   if (path === "config") {
-    const unread = user ? +(await query("SELECT COUNT(*) n FROM msgs WHERE uid=$1 AND seen=0 AND arch=0", user.id).one()).n : 0;
+    const stat = user ? await query("SELECT COUNT(*) FILTER (WHERE seen=0 AND arch=0) unread, COUNT(*) kept FROM msgs WHERE uid=$1", user.id).one() : null;
+    const unread = stat ? +stat.unread : 0, total = stat ? Math.max(+user.received || 0, +stat.kept) : 0;
     return json({
       siteKey: env.TURNSTILE_SITE_KEY, human,
-      user: user && { pseudo: user.pseudo, open: !!user.open, words: user.words, unread, prompt: user.prompt || "", presets: presetsOf(user.presets) },
+      user: user && { pseudo: user.pseudo, open: !!user.open, words: user.words, unread, total, prompt: user.prompt || "", presets: presetsOf(user.presets) },
     });
   }
   if (path === "gate" && method === "POST") {
@@ -140,7 +141,10 @@ async function api(req, env, path) {
     if (words.some(w => low.includes(w))) throw new Fail("Ce message contient un mot interdit.");
     // un expéditeur bloqué reçoit la même réponse de succès : il ne sait pas qu'il est bloqué
     if (!await query("SELECT 1 FROM blocks WHERE uid=$1 AND sender=$2", target.id, ip).one())
-      await query("INSERT INTO msgs(uid,text,sender,at) VALUES($1,$2,$3,$4)", target.id, text, ip, now()).run();
+      await batch([
+        query("INSERT INTO msgs(uid,text,sender,at) VALUES($1,$2,$3,$4)", target.id, text, ip, now()),
+        query("UPDATE users SET received=COALESCE(received,0)+1 WHERE id=$1", target.id),
+      ]);
     return json({ ok: 1 });
   }
 

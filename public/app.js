@@ -281,10 +281,11 @@ const ago = t => {
   return s < 60 ? f(s, "seconde") : s < 3600 ? f(Math.floor(s / 60), "minute") : s < 86400 ? f(Math.floor(s / 3600), "heure") : s < 604800 ? f(Math.floor(s / 86400), "jour")
     : new Date(t * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 };
+const fmtN = n => Number(n).toLocaleString("fr-FR");
 function countUp(el, to) {
-  if (reduced || to < 2) return void (el.textContent = to);
-  const t0 = performance.now(), d = 700;
-  const step = t => { const k = Math.min(1, (t - t0) / d); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+  if (reduced || to < 2) return void (el.textContent = fmtN(to));
+  const t0 = performance.now(), d = 900;
+  const step = t => { const k = Math.min(1, (t - t0) / d); el.textContent = fmtN(Math.round(to * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 
@@ -538,7 +539,7 @@ async function sendImage(net, card, o = {}) {
   download(blob);
   let pasted = false;
   try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); pasted = true; } catch { /* non supporté */ }
-  const n = NET[net] || NET.instagram;
+  const n = chan(net) || NET.instagram;
   toast(pasted ? `Image copiée et enregistrée. Colle-la dans ta story ${n.name}.` : `Image enregistrée, lien copié. Ajoute-la à ta story ${n.name}.`);
   if (o.any) return;
   if (touch && n.app) setTimeout(() => { location.href = n.app; }, 1000);
@@ -600,13 +601,17 @@ const toggleRow = (icon, label, sub, on, fn) => {
 };
 const srowBtn = (icon, label, sub, fn) => h("button", { type: "button", className: "srow", onclick: act(fn) }, SI(icon), h("span", { className: "sl" }, label, sub && h("small", {}, sub)));
 
-/* Fenêtre « Partager » : image ou message, format, style, lien, réseaux */
+/* Fenêtre « Partager » : logos des réseaux, puis options en dessous */
+const SHARE_IMG = ["snapchat", "instagram", "whatsapp", "telegram", "x", "tiktok", "messenger", "facebook"];
+const SHARE_MSG = ["whatsapp", "snapchat", "instagram", "telegram", "x", "tiktok", "messenger", "sms", "mail", "facebook"];
 function openShare(net0, card) {
-  let net = net0, mode = shareOpt("mode"), msg = card.msg || shareMsg(), tk = 0, objUrl = "";
+  net0 ||= pf(); card ||= ownCard(net0);
+  let net = net0, mode = shareOpt("mode"), msg = card.msg || shareMsg(), tk = 0, objUrl = "", adv = false;
   const img = h("img", { className: "sh-prev", alt: "Aperçu de l’image" });
   const urlTxt = () => myUrl().replace(/^https?:\/\//, "");
   const build = () => storyBlob({ ...card, url: urlTxt() });
   const refresh = async () => {
+    if (!adv || mode !== "img") return;
     const k = ++tk, b = await build(); if (k !== tk || !sheetEl) return;
     const old = objUrl; objUrl = URL.createObjectURL(b); img.src = objUrl; if (old) setTimeout(() => URL.revokeObjectURL(old), 2000);
   };
@@ -618,43 +623,51 @@ function openShare(net0, card) {
   const body = sheet("share", "Partager mon lien", []);
 
   const draw = () => {
-    const lbl = t => h("span", { className: "lbl" }, t);
+    const img_ = mode === "img", lbl = t => h("span", { className: "lbl" }, t);
     const tabs = h("div", { className: "tabs", role: "tablist" }, ...[["img", "Image"], ["msg", "Message"]].map(([k, l]) =>
       h("button", { type: "button", role: "tab", ariaSelected: String(mode === k), className: mode === k ? "on" : "", onclick: () => { mode = k; setOpt("mode", k); draw(); } }, l)));
     const chips = (obj, key) => h("div", { className: "chips wrap" }, ...Object.entries(obj).map(([k, v]) =>
       h("button", { type: "button", className: "chip" + (shareOpt(key) === k ? " on" : ""), onclick: () => { setOpt(key, k); draw(); } }, v.name)));
     const templates = h("div", { className: "chips wrap" }, ...MESSAGES.map(t =>
       h("button", { type: "button", className: "chip" + (msg === t ? " on" : ""), onclick: () => { msg = t; area.value = t; saveMsg(); draw(); } }, t)));
-    const keys = mode === "img" ? Object.keys(NET) : ["snapchat", "instagram", "whatsapp", "telegram", "x", "tiktok", "messenger", "sms", "mail", "facebook"];
-    const cell = (k, name, icon, fn) => h("button", { type: "button", className: "action", onclick: act(fn) }, h("span", { className: "action-i b-" + k }, ico(icon)), h("span", {}, name));
-    const go1 = k => { if (NET[k]) { store.set("pf", k); net = k; } return mode === "img" ? sendImage(k, card, { text: caption() }) : sendMessage(k, { text: full(), card }); };
-    const grid = h("div", { className: "actions" }, ...keys.map(k => cell(k, chan(k).name, chan(k).icon, () => go1(k))),
-      cell("more", "Plus…", ICONS.more, () => mode === "img" ? sendImage(net, card, { text: caption(), any: true }) : sendMessage("more", { text: full(), card })));
-    const n = NET[net] || NET.instagram, img_ = mode === "img";
-    const primary = pbtn((img_ ? "Partager sur " : "Envoyer sur ") + n.name, () => go1(net in NET ? net : "instagram"), "pri", n.icon);
-    const guide = lst(h("details", { className: "faq" }, h("summary", {}, SI(ICONS.help), "Comment mettre le lien dans ma story ?"),
+    const go1 = k => { if (NET[k]) { store.set("pf", k); net = k; } return img_ ? sendImage(k, card, { text: caption() }) : sendMessage(k, { text: full(), card }); };
+    const cell = (k, name, icon, fn, i) => {
+      const b = h("button", { type: "button", className: "action", onclick: act(fn) }, h("span", { className: "action-i b-" + k }, ico(icon)), h("span", {}, name));
+      b.style.setProperty("--i", i); return b;
+    };
+    const keys = img_ ? SHARE_IMG : SHARE_MSG;
+    const grid = h("div", { className: "actions sgrid", role: "group", ariaLabel: "Réseaux et applications" },
+      ...keys.map((k, i) => cell(k, chan(k).name, chan(k).icon, () => go1(k), i)),
+      cell("more", "Plus…", ICONS.more, () => img_ ? sendImage(net, card, { text: caption(), any: true }) : sendMessage("more", { text: full(), card }), keys.length));
+
+    const options = lst(
+      img_ && toggleRow(ICONS.link, "Lien visible sur l’image", "Affiche ton lien sous la carte", shareOpt("link") === "1", v => { setOpt("link", v ? "1" : "0"); refresh(); }),
+      img_ && toggleRow(ICONS.text, "Lien dans le message", "Ajoute ton lien au texte envoyé avec l’image", shareOpt("mlink") === "1", v => { setOpt("mlink", v ? "1" : "0"); drawPrev(); }),
+      srowBtn(ICONS.copy, "Copier le lien", urlTxt(), () => copy(myUrl())),
+      srowBtn(ICONS.chat, "Copier le message + lien", "Prêt à coller où tu veux", async () => { await navigator.clipboard.writeText(full()); toast("Message copié"); }),
+      img_ && srowBtn(ICONS.image, "Copier l’image", "Pour la coller dans une discussion", async () => { await navigator.clipboard.write([new ClipboardItem({ "image/png": build() })]); toast("Image copiée"); }),
+      img_ && srowBtn(ICONS.down, "Enregistrer l’image", IMG_FORMATS[shareOpt("fmt")]?.name, async () => download(await build())),
+      srowBtn(ICONS.tag, "Enregistrer l’autocollant lien", "Petite image avec ton lien, à ajouter en sticker", async () => download(await linkStickerBlob(urlTxt()), "mistdrop-lien.png")));
+
+    const custom = h("details", { className: "faq sh-adv", open: adv },
+      h("summary", {}, SI(ICONS.palette), img_ ? "Personnaliser l’image et le message" : "Personnaliser le message"),
+      h("div", { className: "sh-advb" },
+        img_ ? h("div", { className: "sh-prevbox" }, img) : null,
+        img_ ? h("div", { className: "blk" }, lbl("Format"), chips(IMG_FORMATS, "fmt")) : null,
+        img_ ? h("div", { className: "blk" }, lbl("Style"), chips(IMG_THEMES, "sty")) : null,
+        h("div", { className: "blk" }, lbl(img_ ? "Message avec l’image" : "Ton message"), area, templates, prev)));
+    custom.ontoggle = () => { adv = custom.open; if (adv) refresh(); };
+    const guide = h("details", { className: "faq" }, h("summary", {}, SI(ICONS.help), "Comment mettre le lien dans ma story ?"),
       h("p", {}, "Instagram : ajoute l’image, touche le sticker « Lien » et colle le lien copié."),
       h("p", {}, "Snapchat : touche le trombone, puis colle le lien copié."),
       h("p", {}, "TikTok : pas de sticker lien, mets-le dans ta bio."),
-      h("p", {}, "WhatsApp, Telegram, X, SMS : le lien part directement avec le message.")));
-    body.replaceChildren(...[
-      tabs,
-      img_ ? h("div", { className: "sh-prevbox" }, img) : null,
-      img_ ? h("div", { className: "blk" }, lbl("Format"), chips(IMG_FORMATS, "fmt")) : null,
-      img_ ? h("div", { className: "blk" }, lbl("Style"), chips(IMG_THEMES, "sty")) : null,
-      img_ ? lst(
-        toggleRow(ICONS.link, "Lien visible sur l’image", "Affiche ton lien sous la carte", shareOpt("link") === "1", v => { setOpt("link", v ? "1" : "0"); refresh(); }),
-        toggleRow(ICONS.text, "Lien dans le message", "Ajoute ton lien au texte envoyé avec l’image", shareOpt("mlink") === "1", v => { setOpt("mlink", v ? "1" : "0"); drawPrev(); })) : null,
-      h("div", { className: "blk" }, lbl(img_ ? "Message avec l’image" : "Ton message"), area, templates, prev),
-      primary,
-      h("div", { className: "blk" }, lbl(img_ ? "Ou choisis une app" : "Envoyer avec"), grid),
-      lst(
-        srowBtn(ICONS.copy, "Copier le lien", urlTxt(), () => copy(myUrl())),
-        srowBtn(ICONS.text, "Copier le message + lien", null, async () => { await navigator.clipboard.writeText(full()); toast("Message copié"); }),
-        img_ && srowBtn(ICONS.image, "Copier l’image", "Pour la coller dans une discussion", async () => { await navigator.clipboard.write([new ClipboardItem({ "image/png": build() })]); toast("Image copiée"); }),
-        img_ && srowBtn(ICONS.down, "Enregistrer l’image", null, async () => download(await build())),
-        srowBtn(ICONS.tag, "Enregistrer l’autocollant lien", "Petite image avec ton lien, à ajouter en sticker", async () => download(await linkStickerBlob(urlTxt()), "mistdrop-lien.png"))),
-      guide].filter(Boolean));
+      h("p", {}, "WhatsApp, Telegram, X, SMS : le lien part directement avec le message."));
+
+    body.replaceChildren(
+      h("p", { className: "sh-sub" }, img_ ? "Touche une app : l’image de ta carte part avec ton lien." : "Touche une app : ton message part avec ton lien."),
+      tabs, grid,
+      h("div", { className: "blk" }, h("h3", { className: "sh-t" }, "Options"), options),
+      lst(custom, guide));
     drawPrev(); if (img_) refresh();
   };
   draw();
@@ -729,7 +742,7 @@ const nav = () => {
     h("nav", { className: "menu", ariaLabel: "Navigation principale" }, ...NAV.map(([k, href, ic, label]) => {
       const props = { className: "ni" + (k === cur ? " on" : "") + (k === "share" ? " ctr" : ""), ariaLabel: label, title: label };
       const kids = [ico(ic), h("span", { className: "nl" }, label), k === "boite" ? badge() : null];
-      if (!href) return h("button", { type: "button", ...props, onclick: act(() => shareStory(pf(), ownCard(pf()))) }, ...kids);
+      if (!href) return h("button", { type: "button", ...props, onclick: act(() => openShare(pf(), ownCard(pf()))) }, ...kids);
       return h("a", { href, ...props, onclick: () => { if (k === "boite") tab = "all"; } }, ...kids);
     })),
     h("div", { className: "tr" }, h("a", { href: "/dons", className: "bell heart", ariaLabel: "Soutenir MistDrop", title: "Dons" }, ico(ICONS.heart)),
@@ -825,10 +838,9 @@ const views = {
 
   async play() {
     const u = cfg.user, list = await api("inbox"), week = list.filter(m => dayIdx(m.at) < 7).length, favs = list.filter(m => m.fav && !m.arch).length;
-    const total = h("div", { className: "big" }, "0"); countUp(total, list.length);
-    const actions = h("div", { className: "actions" }, ...Object.entries(NET).map(([k, v]) =>
-      h("button", { type: "button", className: "action", onclick: act(() => { store.set("pf", k); return shareStory(k, ownCard(k)); }) },
-        h("span", { className: "action-i b-" + k }, ico(v.icon)), h("span", {}, v.name))));
+    const total = Math.max(+u.total || 0, list.length);
+    const bins = Array(7).fill(0); for (const m of list) { const d = dayIdx(m.at); if (d >= 0 && d < 7) bins[6 - d]++; }
+    const today = bins[6], peak = Math.max(...bins, 1);
     const streak = touchStreak();
     const hero = () => $(".hero")?.replaceChildren(sticker(HEAD, qText(), NET[pf()].color));
     let presets = [...(u.presets || [])];
@@ -872,7 +884,7 @@ const views = {
       h("div", { className: "hdots" }, ...dots),
       h("div", { className: "mission" + (done ? " ok" : "") }, h("span", { className: "mk" }, done ? ico(ICONS.check) : null),
         h("span", {}, "Objectif du jour : partage ton lien en story"),
-        done ? null : btn("Partager", () => shareStory(pf(), ownCard(pf())), "pri")),
+        done ? null : btn("Partager", () => openShare(pf(), ownCard(pf())), "pri")),
       h("div", {}, h("div", { className: "lvl-h" }, h("b", {}, "Niveau " + lv + " · " + LEVELS[lv][1]), h("span", { className: "muted" }, nextAt ? list.length + " / " + nextAt : "Max")),
         h("div", { className: "lv-bar", style: "margin-top:10px" }, h("i", { style: "width:" + (nextAt ? Math.round((list.length - prevAt) / (nextAt - prevAt) * 100) : 100) + "%" }))),
       canAlert ? pbtn("Être prévenu quand quelqu’un m’écrit", async () => {
@@ -882,21 +894,39 @@ const views = {
       }, "soft", ICONS.bell) : null);
     const alertsOn = !!native || (store.get("alerts") !== "0" && "Notification" in window && Notification.permission === "granted");
     const tip = (ok, t, sub) => h("div", { className: "srow info tip" + (ok ? " done" : "") }, h("span", { className: "tipk" }, ok ? ico(ICONS.check) : null), h("span", { className: "sl" }, t, sub && h("small", {}, sub)));
+    const numEl = h("div", { className: "tally-n" }, "0"); countUp(numEl, total);
+    const spark = h("div", { className: "tally-spark", ariaHidden: "true" }, ...bins.map((v, i) => {
+      const e = h("i", { className: i === 6 ? "now" : "" });
+      e.style.setProperty("--h", Math.max(10, Math.round(v / peak * 100)) + "%"); e.style.setProperty("--k", i); return e;
+    }));
+    const tstat = (label, n, on) => h("a", { href: "/boite", className: "tstat", onclick: on }, h("b", {}, fmtN(n)), h("span", {}, label));
+    const tally = h("section", { className: "tally", ariaLabel: "Messages reçus" },
+      h("div", { className: "tally-top" },
+        h("span", { className: "tally-ico" }, ico(ICONS.inbox)),
+        h("span", { className: "tally-lbl" }, "Messages reçus"),
+        h("span", { className: "tally-live" }, h("i"), "En direct")),
+      h("div", { className: "tally-row" }, numEl, spark),
+      h("p", { className: "tally-sub" }, total ? (today ? "+" + fmtN(today) + " aujourd’hui" : "Rien de nouveau aujourd’hui") + " · depuis le début" : "Partage ton lien pour recevoir ton premier message anonyme."),
+      h("div", { className: "tally-stats" },
+        tstat("Non lus", u.unread, () => { tab = "unread"; }),
+        tstat("Cette semaine", week, () => { tab = "all"; }),
+        tstat("Favoris", favs, () => { tab = "fav"; })));
+    const hr = new Date().getHours();
+    const top = h("header", { className: "hhead" },
+      h("img", { src: "/logo.png", className: "hav", alt: "", width: 52, height: 52 }),
+      h("div", { className: "hwho" }, h("p", { className: "hello" }, hr >= 18 || hr < 5 ? "Bonsoir" : "Bonjour"), h("h1", { className: "hname" }, "@" + u.pseudo)),
+      h("a", { href: "/reglages", className: "hpill " + (u.open ? "ok" : "off") }, h("i"), u.open ? "Boîte ouverte" : "Boîte fermée"));
     return [
       nav(),
-      !u.open && h("p", { className: "warn" }, "Ta boîte est fermée : rouvre-la dans les réglages pour recevoir des messages."),
-      h("div", { className: "cols" },
-        h("div", { className: "num" }, h("p", { className: "hello" }, "Salut, ", h("b", {}, "@" + u.pseudo)), total, h("p", { className: "muted" }, "messages reçus")),
-        blk("Partager", actions, h("p", { className: "hint left" }, "Touche un réseau : l’image de ta carte part direct, avec ton lien."), store.get("quick") !== "0" ? pbtn("Plus d’options : message, format, style…", () => openShare(pf(), ownCard(pf())), "soft", ICONS.share) : null),
+      h("div", { className: "home" },
+        top,
+        tally,
+        !u.open && h("p", { className: "warn hfull" }, "Ta boîte est fermée : rouvre-la dans les réglages pour recevoir des messages."),
         blk("Ta carte", h("div", { className: "hero" }, sticker(HEAD, qText(), NET[pf()].color)),
           h("div", { className: "urlrow" }, h("span", { className: "urltxt" }, myUrl().replace(/^https?:\/\//, "")),
-            h("button", { type: "button", className: "ib", ariaLabel: "Copier le lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy)))),
+            h("button", { type: "button", className: "ib", ariaLabel: "Copier le lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy))),
+          h("p", { className: "hint left" }, "Touche « Partager » dans le menu pour l’envoyer en story, par message ou par e-mail.")),
         blk("Ta question", picker),
-        blk("Aperçu", lst(
-          lrow(ICONS.mail, "Non lus", null, "/boite", sval(u.unread), () => { tab = "unread"; }),
-          info(ICONS.send, "Cette semaine", null, sval(week)),
-          lrow(ICONS.star, "Favoris", null, "/boite", sval(favs), () => { tab = "fav"; }),
-          info(ICONS.inbox, "Total", null, sval(list.length)))),
         blk("Progression", habit),
         blk("Activité", activity(list)),
         blk("Pour recevoir plus de messages", lst(
@@ -935,7 +965,7 @@ const views = {
       box.replaceChildren(...(groups.length
         ? groups.flatMap(([l, ms]) => [h("h3", { className: "grp" }, l), lst(...ms.map(m => row(m, n++)))])
         : [h("div", { className: "empty" }, mascot(), h("b", {}, q ? "Aucun résultat" : EMPTY[tab]), h("span", {}, q ? "Essaie un autre mot." : "Partage ton lien pour recevoir des messages anonymes."),
-            !q && tab === "all" ? pbtn("Partager mon lien", () => shareStory(pf(), ownCard(pf())), "pri") : null)]));
+            !q && tab === "all" ? pbtn("Partager mon lien", () => openShare(pf(), ownCard(pf())), "pri") : null)]));
     };
     draw();
     const readAll = act(async () => {
@@ -1035,7 +1065,7 @@ const views = {
         toggle(ICONS.check, "Vibrations", "Un léger retour au toucher", store.get("hap") !== "0", v => { store.set("hap", v ? "1" : "0"); if (v) navigator.vibrate?.(10); })),
       ...group("Partage",
         open(ICONS.share, "Réseau par défaut", netVal, netPanel),
-        toggle(ICONS.send, "Partage rapide", "Touche un réseau : l’image part direct, sans fenêtre", store.get("quick") !== "0", v => { store.set("quick", v ? "1" : "0"); }),
+        toggle(ICONS.send, "Partage rapide", "Pour « Répondre en story » : l’image part direct, sans fenêtre", store.get("quick") !== "0", v => { store.set("quick", v ? "1" : "0"); }),
         open(ICONS.chat, "Message de partage", null, msgPanel),
         row(ICONS.link, "Copier mon lien", sv(myUrl().replace(/^https?:\/\//, "")), () => copy(myUrl()))),
       ...group("Compte",
@@ -1145,7 +1175,7 @@ const views = {
     const tel = (n, sub) => h("a", { href: "tel:" + n, className: "srow" }, SI(ICONS.phone), h("span", { className: "sl" }, n, h("small", {}, sub)), ico(ICONS.right, "chev"));
     return [head("Aide", "Les réponses à tes questions"),
       blk("Questions fréquentes", lst(
-        q("Comment recevoir des messages ?", "Va dans « Accueil », choisis ton réseau et touche-le : l’image de ta carte avec ton lien est créée pour ta story."),
+        q("Comment recevoir des messages ?", "Touche « Partager » dans le menu, puis choisis ton réseau : l’image de ta carte avec ton lien est créée pour ta story."),
         q("Mes amis voient-ils qui je suis ?", "Oui pour ton pseudo, c’est ton lien. En revanche, l’expéditeur reste anonyme envers toi."),
         q("Comment changer ma question ?", "Accueil, section « Ta question » : écris la tienne, choisis une idée ou enregistre un preset."),
         q("Comment bloquer quelqu’un ?", "Ouvre le message dans ta boîte puis « Signaler et bloquer l’expéditeur »."),

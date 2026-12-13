@@ -1,29 +1,52 @@
 {
-  "v": "2026.12.13-14",
+  "v": "2026.12.13-15",
   "releases": [
     {
+      "v": "2026.12.13-15",
+      "notes": [
+        "Accueil refait : plus clair, plus moderne, avec un gros compteur de messages reçus",
+        "Partager passe dans le bouton du menu : une fenêtre avec les logos des réseaux et des options en dessous"
+      ]
+    },
+    {
       "v": "2026.12.13-14",
-      "notes": ["Studio Personnalisé refait : aperçu instantané, onglets et presets enregistrés sur ton compte"]
+      "notes": [
+        "Studio Personnalisé refait : aperçu instantané, onglets et presets enregistrés sur ton compte"
+      ]
     },
     {
       "v": "2026.12.13-13",
-      "notes": ["Navigation et défilement plus fluides"]
+      "notes": [
+        "Navigation et défilement plus fluides"
+      ]
     },
     {
       "v": "2026.12.13-12",
-      "notes": ["Nouveau style violet et nouvelles icônes", "Écran de série avec la flamme", "Menu visible sur Soutenir et Aide, Réglages tout à droite"]
+      "notes": [
+        "Nouveau style violet et nouvelles icônes",
+        "Écran de série avec la flamme",
+        "Menu visible sur Soutenir et Aide, Réglages tout à droite"
+      ]
     },
     {
       "v": "2026.12.13-11",
-      "notes": ["Partager au milieu du menu, Crédits de retour en bas"]
+      "notes": [
+        "Partager au milieu du menu, Crédits de retour en bas"
+      ]
     },
     {
       "v": "2026.12.13-10",
-      "notes": ["Réglages et Crédits sont en haut à droite"]
+      "notes": [
+        "Réglages et Crédits sont en haut à droite"
+      ]
     },
     {
       "v": "2026.12.13-9",
-      "notes": ["Nouvel onglet Personnalisé : couleurs libres, photo, polices et icônes", "Affichage revu pour PC", "Les emojis de l’app sont remplacés"]
+      "notes": [
+        "Nouvel onglet Personnalisé : couleurs libres, photo, polices et icônes",
+        "Affichage revu pour PC",
+        "Les emojis de l’app sont remplacés"
+      ]
     },
     {
       "v": "2026.12.13-6",
