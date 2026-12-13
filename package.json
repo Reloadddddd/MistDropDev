@@ -8,10 +8,13 @@
   "scripts": {
     "db": "node --env-file=.env scripts/init-db.js",
     "reports": "node --env-file=.env scripts/reports.js",
-    "dev": "vercel dev"
+    "dev": "vercel dev",
+    "vapid": "node scripts/vapid.js"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.0.0"
+    "@neondatabase/serverless": "^1.0.0",
+    "web-push": "^4.0.0",
+    "@vercel/functions": "^4.0.0"
   },
   "devDependencies": {
     "vercel": "latest"

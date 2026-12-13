@@ -1,6 +1,14 @@
 {
-  "v": "2026.12.13-26",
+  "v": "2026.12.13-27",
   "releases": [
+    {
+      "v": "2026.12.13-27",
+      "notes": [
+        "Vraies notifications : tu es prévenu dès qu’on t’écrit, même app fermée ou téléphone verrouillé",
+        "Si ton téléphone est éteint ou hors ligne, la notification arrive dès qu’il se reconnecte",
+        "Les alertes se règlent dans Réglages et fonctionnent sur chaque appareil connecté"
+      ]
+    },
     {
       "v": "2026.12.13-26",
       "notes": [

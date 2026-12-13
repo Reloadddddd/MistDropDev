@@ -1,15 +1,15 @@
 import { neon } from "@neondatabase/serverless";
+import * as webpush from "web-push";
+import { waitUntil } from "@vercel/functions";
 
-/* ───────── constantes ───────── */
 const PROMPT = "Écris-moi de façon anonyme";
 const BANNED = ["suicide-toi", "tue-toi", "crève", "pute", "salope", "connard", "pédé", "nègre"];
 const DAY = 86400, SESSION_TTL = 7 * DAY, GATE_TTL = 12 * 3600;
 const RANGES = { week: 7 * DAY, month: 30 * DAY, all: 0 };
-const ITER = 600000;                                                 // tours PBKDF2 (mots de passe)
+const ITER = 600000;
 const RESERVED = new Set(["admin", "administrator", "root", "support", "moderateur", "moderator", "mistdrop", "officiel", "official", "system", "api", "null", "undefined",
   "accueil", "boite", "classement", "reglages", "perso", "telecharger", "dons", "aide", "confidentialite", "credits", "connexion", "inscription", "recuperation", "age", "plateforme", "pseudo", "motdepasse"]);
 
-/* ───────── base de données ───────── */
 let sql;
 const query = (text, ...params) => ({
   text, params,
@@ -19,7 +19,6 @@ const query = (text, ...params) => ({
 });
 const batch = list => sql.transaction(list.map(x => sql.query(x.text, x.params)));
 
-/* ───────── outils ───────── */
 const enc = new TextEncoder();
 const now = () => Math.floor(Date.now() / 1000);
 const hex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
@@ -34,12 +33,10 @@ const json = (data, status = 200, setCookie) => new Response(JSON.stringify(data
 });
 const parseCookies = header => Object.fromEntries(header.split(";").map(c => c.trim()).filter(Boolean).map(c => { const i = c.indexOf("="); return [c.slice(0, i), c.slice(i + 1)]; }));
 
-/* code de récupération : 16 caractères sans lettres ambiguës (80 bits), seul son empreinte est gardée */
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => ALPHA[x % 32]).join("").match(/.{4}/g).join("-");
 const normCode = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-/* comparaison en temps constant (évite de deviner un secret par le temps de réponse) */
 const same = (a, b) => {
   a = enc.encode(String(a)); b = enc.encode(String(b));
   let d = a.length ^ b.length;
@@ -59,9 +56,8 @@ async function limit(key, max, seconds) {
   if (row.n > max) throw new Fail("Trop de tentatives. Réessaie plus tard.", 429);
 }
 
-/* CAPTCHA Cloudflare : chaque jeton est à usage unique, vérifié côté serveur, pour ce site et pour cette personne */
 async function captcha(token, env, clientIp, host) {
-  await limit("cap" + await hmac(clientIp, env.APP_SECRET), 40, 600);   // adresse hachée : jamais d'IP en clair dans la base
+  await limit("cap" + await hmac(clientIp, env.APP_SECRET), 40, 600);
   if (typeof token !== "string" || token.length < 10 || token.length > 2048) throw new Fail("Valide le CAPTCHA.", 403);
   const form = new FormData();
   form.set("secret", env.TURNSTILE_SECRET); form.set("response", token);
@@ -73,7 +69,6 @@ async function captcha(token, env, clientIp, host) {
   if (typeof res.hostname === "string" && host && res.hostname !== host.split(":")[0]) throw new Fail("CAPTCHA invalide pour ce site.", 403);
 }
 
-/* styles de story : seules les clés connues, au bon format, sont gardées */
 const cleanStyle = d => {
   const out = {}, o = d && typeof d === "object" ? d : {};
   for (const k of ["bg1", "bg2", "card", "band", "headInk", "ink", "foot", "decoColor"]) if (/^#[0-9a-f]{6}$/i.test(o[k])) out[k] = o[k];
@@ -85,7 +80,6 @@ const cleanStyle = d => {
 };
 const stylesOf = async uid => (await query("SELECT name,data,at FROM styles WHERE uid=$1 ORDER BY at DESC", uid).all()).map(r => ({ name: r.name, at: r.at, data: JSON.parse(r.data) }));
 
-/* classement : 10 points par expéditeur différent et par jour, plus 15 points par jour actif */
 const ranking = range => query(
   `WITH d AS (
      SELECT uid, at / 86400 AS day, COUNT(*) AS n, COUNT(DISTINCT sender) AS senders
@@ -95,15 +89,43 @@ const ranking = range => query(
    GROUP BY u.id, u.pseudo ORDER BY score DESC, msgs DESC, u.id LIMIT 200`,
   RANGES[range] ? now() - RANGES[range] : 0).all();
 
-/* ───────── routeur ───────── */
+const PUSH_HOSTS = ["fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com"];
+const PUSH_TTL = 2 * DAY;
+const pushUrl = v => {
+  if (typeof v !== "string" || v.length > 1000) return false;
+  try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password && PUSH_HOSTS.some(h => u.hostname === h || u.hostname.endsWith("." + h)); }
+  catch { return false; }
+};
+async function notify(uid, env, host) {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return;
+  const subs = await query("SELECT endpoint,p256dh,auth FROM push WHERE uid=$1", uid).all();
+  if (!subs.length) return;
+  const unread = await query("SELECT COUNT(*) n FROM msgs WHERE uid=$1 AND seen=0 AND arch=0", uid).one();
+  const payload = JSON.stringify({ n: +unread.n || 1, url: "/boite" });
+  const vapidDetails = { subject: env.VAPID_SUBJECT || "https://" + host, publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY };
+  const dead = [];
+  await Promise.allSettled(subs.map(async s => {
+    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: PUSH_TTL, urgency: "high", topic: "msg", timeout: 8000, vapidDetails }); }
+    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) dead.push(s.endpoint); else console.error("push", e.statusCode || e.message); }
+  }));
+  for (const endpoint of dead) await query("DELETE FROM push WHERE endpoint=$1", endpoint).run();
+}
+
+let pushTable;
+async function ensurePushTable() {
+  try {
+    await sql.query("CREATE TABLE IF NOT EXISTS push(endpoint TEXT PRIMARY KEY, uid INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, at INTEGER NOT NULL)");
+    await sql.query("CREATE INDEX IF NOT EXISTS push_uid ON push(uid)");
+  } catch (e) { pushTable = null; console.error("table push", e.message); }
+}
+
 async function api(req, env, path) {
   const method = req.method, jar = parseCookies(req.headers.get("Cookie") || "");
   const clientIp = req.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
   const ip = await hmac(clientIp, env.APP_SECRET);
 
   if (method !== "GET") {
-    /* anti-CSRF : la requête doit venir de notre propre site (Origin identique, ou Sec-Fetch-Site: same-origin quand le navigateur n'envoie pas Origin) */
-    let origin; try { origin = new URL(req.headers.get("Origin") || "").host; } catch { /* absent ou « null » */ }
+    let origin; try { origin = new URL(req.headers.get("Origin") || "").host; } catch {  }
     if (origin !== req.headers.get("host") && req.headers.get("sec-fetch-site") !== "same-origin") throw new Fail("Origine refusée", 403);
   }
 
@@ -125,12 +147,11 @@ async function api(req, env, path) {
     return v;
   };
 
-  /* config + CAPTCHA */
   if (path === "config") {
     const stat = user ? await query("SELECT COUNT(*) FILTER (WHERE seen=0 AND arch=0) unread, COUNT(*) kept FROM msgs WHERE uid=$1", user.id).one() : null;
     const unread = stat ? +stat.unread : 0, total = stat ? Math.max(+user.received || 0, +stat.kept) : 0;
     return json({
-      siteKey: env.TURNSTILE_SITE_KEY, human,
+      siteKey: env.TURNSTILE_SITE_KEY, human, vapid: env.VAPID_PUBLIC_KEY || null,
       user: user && { pseudo: user.pseudo, open: !!user.open, words: user.words || "", unread, total, prompt: user.prompt || "", ranked: !!user.ranked },
     });
   }
@@ -143,7 +164,6 @@ async function api(req, env, path) {
   if (!human) throw new Fail("Vérification CAPTCHA requise. Recharge la page.", 403);
   await limit("api" + ip, 120, 60);
 
-  /* inscription / connexion : un CAPTCHA neuf à chaque fois, en plus de celui de l'entrée sur le site */
   if ((path === "register" || path === "login") && method === "POST") {
     await limit("auth" + ip, 10, 900);
     await captcha(body.captcha, env, clientIp, req.headers.get("host"));
@@ -159,10 +179,10 @@ async function api(req, env, path) {
       const salt = rand();
       recovery = newCode();
       try { u = await query("INSERT INTO users(pseudo,hash,salt,rec,created) VALUES($1,$2,$3,$4,$5) RETURNING *", pseudo, await pbkdf(password, salt), salt, await hmac("rec:" + normCode(recovery), env.APP_SECRET), now()).one(); }
-      catch (e) { if (e.code === "23505") throw new Fail("Ce pseudo est déjà pris."); throw e; }   // deux inscriptions en même temps
+      catch (e) { if (e.code === "23505") throw new Fail("Ce pseudo est déjà pris."); throw e; }
     } else {
       await limit("login" + pseudo + ip, 5, 900);
-      await limit("loginu" + pseudo, 30, 900);                       // freine aussi une attaque venue de plusieurs adresses
+      await limit("loginu" + pseudo, 30, 900);
       if (!u || !same(await pbkdf(password, u?.salt || "x"), u.hash)) throw new Fail("Pseudo ou mot de passe incorrect.", 401);
     }
     const token = rand();
@@ -173,7 +193,6 @@ async function api(req, env, path) {
     return json({ ok: 1, recovery }, 200, cookie("s", token, SESSION_TTL));
   }
 
-  /* mot de passe oublié : pseudo + code de récupération + CAPTCHA, puis le code est renouvelé */
   if (path === "recover" && method === "POST") {
     await limit("rec" + ip, 8, 900);
     await captcha(body.captcha, env, clientIp, req.headers.get("host"));
@@ -187,12 +206,12 @@ async function api(req, env, path) {
     await batch([
       query("UPDATE users SET hash=$1, salt=$2, rec=$3 WHERE id=$4", await pbkdf(next, salt), salt, await hmac("rec:" + normCode(recovery), env.APP_SECRET), u.id),
       query("DELETE FROM sessions WHERE uid=$1", u.id),
+      query("DELETE FROM push WHERE uid=$1", u.id),
       query("INSERT INTO sessions VALUES($1,$2,$3)", await sha(token), u.id, now() + SESSION_TTL),
     ]);
     return json({ ok: 1, recovery }, 200, cookie("s", token, SESSION_TTL));
   }
 
-  /* page publique d'un membre + envoi d'un message anonyme */
   const [kind, arg, action] = path.split("/");
   if (kind === "user" || kind === "drop") {
     const target = await query("SELECT * FROM users WHERE pseudo=$1", (arg || "").toLowerCase()).one();
@@ -203,25 +222,47 @@ async function api(req, env, path) {
     await limit("drop" + ip + target.id, 5, 300);
     await limit("dropall" + ip, 30, 3600);
     const text = str(body.text, 1, 300), low = text.toLowerCase();
-    if (body.website || !(body.t >= 1500)) return json({ ok: 1 });   // robot : on fait semblant que ça a marché
+    if (body.website || !(body.t >= 1500)) return json({ ok: 1 });
     if (!target.open) throw new Fail("Cette boîte est fermée.", 403);
     const words = [...BANNED, ...(target.words || "").split(",").map(w => w.trim().toLowerCase()).filter(Boolean)];
     if (words.some(w => low.includes(w))) throw new Fail("Ce message contient un mot interdit.");
-    // un expéditeur bloqué reçoit la même réponse de succès : il ne sait pas qu'il est bloqué
-    if (!await query("SELECT 1 FROM blocks WHERE uid=$1 AND sender=$2", target.id, ip).one())
+    if (!await query("SELECT 1 FROM blocks WHERE uid=$1 AND sender=$2", target.id, ip).one()) {
       await batch([
         query("INSERT INTO msgs(uid,text,sender,at) VALUES($1,$2,$3,$4)", target.id, text, ip, now()),
         query("UPDATE users SET received=COALESCE(received,0)+1 WHERE id=$1", target.id),
         query("INSERT INTO rcv VALUES($1,$2,$3)", target.id, ip, now()),
       ]);
+      waitUntil(notify(target.id, env, req.headers.get("host")).catch(e => console.error("push", e)));
+    }
     return json({ ok: 1 });
   }
 
-  /* ───────── espace connecté ───────── */
   if (!user) throw new Fail("Connecte-toi.", 401);
   const logout = () => json({ ok: 1 }, 200, cookie("s", "", 0));
 
-  if (path === "logout" && method === "POST") { await query("DELETE FROM sessions WHERE token=$1", await sha(jar.s)).run(); return logout(); }
+  if (path === "logout" && method === "POST") {
+    await query("DELETE FROM sessions WHERE token=$1", await sha(jar.s)).run();
+    if (typeof body.endpoint === "string") await query("DELETE FROM push WHERE endpoint=$1 AND uid=$2", body.endpoint, user.id).run();
+    return logout();
+  }
+
+  if (kind === "push" && method === "POST") {
+    if (arg === "subscribe") {
+      if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) throw new Fail("Notifications non configurées sur le serveur.", 503);
+      await limit("push" + user.id, 60, 3600);
+      if (!pushUrl(body.endpoint) || !/^[A-Za-z0-9_-]{60,120}$/.test(body.p256dh) || !/^[A-Za-z0-9_-]{16,40}$/.test(body.auth)) throw new Fail("Abonnement invalide.");
+      await batch([
+        query("INSERT INTO push(endpoint,uid,p256dh,auth,at) VALUES($1,$2,$3,$4,$5) ON CONFLICT(endpoint) DO UPDATE SET uid=$2, p256dh=$3, auth=$4, at=$5", body.endpoint, user.id, body.p256dh, body.auth, now()),
+        query("DELETE FROM push WHERE uid=$1 AND endpoint NOT IN (SELECT endpoint FROM push WHERE uid=$1 ORDER BY at DESC LIMIT 10)", user.id),
+      ]);
+      return json({ ok: 1 });
+    }
+    if (arg === "unsubscribe") {
+      if (typeof body.endpoint === "string") await query("DELETE FROM push WHERE endpoint=$1 AND uid=$2", body.endpoint, user.id).run();
+      return json({ ok: 1 });
+    }
+    throw new Fail("Introuvable", 404);
+  }
 
   if (path === "inbox") return json(await query("SELECT id,text,at,fav,arch,seen FROM msgs WHERE uid=$1 ORDER BY id DESC LIMIT 200", user.id).all());
 
@@ -241,7 +282,6 @@ async function api(req, env, path) {
     return json({ ok: 1 });
   }
 
-  /* classement */
   if (kind === "ranking" && method === "GET") {
     if (!Object.hasOwn(RANGES, arg)) throw new Fail("Introuvable", 404);
     const rows = await ranking(arg);
@@ -257,7 +297,6 @@ async function api(req, env, path) {
     return json({ ok: 1 });
   }
 
-  /* réglages */
   if (path === "prompt" && method === "POST") {
     const prompt = str(body.prompt, 0, 80).replace(/[\u0000-\u001f]/g, " ");
     if (BANNED.some(w => prompt.toLowerCase().includes(w))) throw new Fail("Ce texte contient un mot interdit.");
@@ -284,14 +323,14 @@ async function api(req, env, path) {
     await batch([
       query("UPDATE users SET hash=$1, salt=$2 WHERE id=$3", await pbkdf(next, salt), salt, user.id),
       query("DELETE FROM sessions WHERE uid=$1", user.id),
+      query("DELETE FROM push WHERE uid=$1", user.id),
     ]);
     return logout();
   }
 
-  /* styles de story */
   if (path === "styles") {
     if (method === "GET") return json(await stylesOf(user.id));
-    const name = str(body.name, 0, 30);                              // nom vide = style en cours
+    const name = str(body.name, 0, 30);
     if (method === "DELETE") await query("DELETE FROM styles WHERE uid=$1 AND name=$2", user.id, name).run();
     else {
       const n = await query("SELECT COUNT(*) n FROM styles WHERE uid=$1 AND name<>'' AND name<>$2", user.id, name).one();
@@ -301,24 +340,24 @@ async function api(req, env, path) {
     return json({ ok: 1 });
   }
 
-  /* données du compte */
   if (path === "export") return json({ pseudo: user.pseudo, styles: await stylesOf(user.id), messages: await query("SELECT text,at FROM msgs WHERE uid=$1 ORDER BY id", user.id).all() });
   if (path === "account" && method === "DELETE") {
     await limit("del" + user.id, 5, 900);
     if (!same(await pbkdf(str(body.password, 10, 128), user.salt), user.hash)) throw new Fail("Mot de passe incorrect.");
-    await query("DELETE FROM users WHERE id=$1", user.id).run();            // messages, sessions, styles… partent avec lui (ON DELETE CASCADE)
+    await query("DELETE FROM users WHERE id=$1", user.id).run();
     return logout();
   }
   throw new Fail("Introuvable", 404);
 }
 
-/* ───────── point d'entrée ───────── */
 async function handle(req) {
   const env = process.env, path = new URL(req.url, "http://x").searchParams.get("p") || "";
   try {
     const missing = ["APP_SECRET", "DATABASE_URL", "TURNSTILE_SECRET"].filter(k => !env[k]);
     if (missing.length) throw new Fail("Configuration manquante sur Vercel : " + missing.join(", "), 500);
     sql ||= neon(env.DATABASE_URL);
+    pushTable ||= ensurePushTable();
+    await pushTable;
 
     if (path === "cron") {
       if (!env.CRON_SECRET || !same(req.headers.get("authorization") || "", "Bearer " + env.CRON_SECRET)) return json({ error: "Refusé" }, 401);

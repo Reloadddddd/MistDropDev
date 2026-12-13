@@ -1,5 +1,3 @@
--- MistDrop : base de données neuve. Peut être relancé sans risque : npm run db
-
 CREATE TABLE IF NOT EXISTS users(
   id SERIAL PRIMARY KEY,
   pseudo TEXT UNIQUE NOT NULL,
@@ -59,10 +57,19 @@ CREATE TABLE IF NOT EXISTS rcv(
   at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS push(
+  endpoint TEXT PRIMARY KEY,
+  uid INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS rate(k TEXT PRIMARY KEY, n INTEGER NOT NULL, reset INTEGER NOT NULL);
 
 CREATE INDEX IF NOT EXISTS msgs_uid ON msgs(uid, id DESC);
 CREATE INDEX IF NOT EXISTS sessions_uid ON sessions(uid);
 CREATE INDEX IF NOT EXISTS rcv_at ON rcv(at, uid);
 CREATE INDEX IF NOT EXISTS reports_uid ON reports(uid);
+CREATE INDEX IF NOT EXISTS push_uid ON push(uid);
 CREATE INDEX IF NOT EXISTS rate_reset ON rate(reset);
