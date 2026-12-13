@@ -2,6 +2,17 @@ const $ = s => document.querySelector(s), app = $("#app");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const touch = matchMedia("(pointer: coarse)").matches;
 const native = window.MistDropApp;            // présent seulement dans l'app Android
+
+/* ───────── thème (système / clair / sombre) ───────── */
+const themeMQ = matchMedia("(prefers-color-scheme: light)");
+function applyTheme() {
+  let pref = "system"; try { pref = localStorage.getItem("theme") || "system"; } catch { /* stockage bloqué */ }
+  const t = pref === "system" ? (themeMQ.matches ? "light" : "dark") : pref;
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", t);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#f3f3f7" : "#0c0c0f");
+}
+themeMQ.addEventListener?.("change", applyTheme); applyTheme();
 let installEvt;                                // invite d'installation du navigateur (PWA)
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; });
 
@@ -61,7 +72,7 @@ addEventListener("pointerdown", e => { if (e.target.closest?.("button, a.ni, a.b
 
 addEventListener("pointerdown", e => {                              // précharge la boîte dès que le doigt touche le menu
   if (cfg?.user && e.target.closest?.("a[href='/boite'], a[href='/jouer']")) api("inbox").catch(() => { });
-  if (e.target.closest?.("button, a.ni, a.bell, .chip")) navigator.vibrate?.(6);
+  if (e.target.closest?.("button, a.ni, a.bell, .chip") && store.get("hap") !== "0") navigator.vibrate?.(6);
 }, { passive: true });
 
 /* ───────── état ───────── */
@@ -77,6 +88,7 @@ function touchStreak() {
   if (last === d) return +store.get("sn") || 1;
   const n = last === new Date(Date.now() - 864e5).toDateString() ? (+store.get("sn") || 0) + 1 : 1;
   store.set("sd", d); store.set("sn", n);
+  try { const hs = JSON.parse(store.get("hist") || "[]"); hs.push(d); store.set("hist", JSON.stringify(hs.slice(-30))); } catch { /* historique illisible */ }
   if ([3, 7, 14, 30, 100].includes(n)) setTimeout(() => toast("🔥 " + n + " jours d’affilée, bravo !"), 800);
   return n;
 }
@@ -178,9 +190,9 @@ const logoReady = new Promise(r => { const i = Object.assign(new Image(), { src:
 
 /* Carte : { head, body, color, url } → PNG 1080×1920 prêt pour une story */
 async function storyBlob({ head, body, color, url }) {
-  const [logo] = await Promise.all([logoReady, document.fonts.load('400 80px "Instrument Serif"'), document.fonts.load('500 40px Manrope')]);
+  const [logo] = await Promise.all([logoReady, document.fonts.load('700 80px Inter'), document.fonts.load('500 40px Inter')]);
   const c = h("canvas", { width: 1080, height: 1920 }), x = c.getContext("2d");
-  const SERIF = '"Instrument Serif", Georgia, serif', SANS = 'Manrope, system-ui, sans-serif';
+  const SERIF = 'Inter, system-ui, sans-serif', SANS = 'Inter, system-ui, sans-serif';
   const X = 80, Y = 520, W = 920, H = 760, BAND = 210;
 
   x.fillStyle = "#0d0c12"; x.fillRect(0, 0, 1080, 1920);
@@ -190,8 +202,8 @@ async function storyBlob({ head, body, color, url }) {
   x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#1a1626";
   x.font = "500 44px " + SANS; x.fillText(head, 540, Y + BAND / 2, 800);
 
-  const size = body.length > 90 ? 58 : body.length > 45 ? 72 : 92;
-  x.font = `400 ${size}px ${SERIF}`;
+  const size = body.length > 90 ? 52 : body.length > 45 ? 64 : 80;
+  x.font = `700 ${size}px ${SERIF}`;
   const lines = []; let line = "";
   for (const w of body.split(/\s+/)) {
     const n = line ? line + " " + w : w;
@@ -222,6 +234,7 @@ async function shareStory(net, card) {
   const n = NET[net], url = myUrl() + qSuffix();
   navigator.clipboard?.writeText(url).catch(() => { });
   const blob = await storyBlob({ ...card, url: url.replace(/^https?:\/\//, "") });
+  if (card.head === HEAD && store.get("sh") !== new Date().toDateString()) { store.set("sh", new Date().toDateString()); toast("✅ Objectif du jour validé !"); }
   if (native) return void native.shareImage(await toB64(blob), n.pkg || "");   // app Android : ouvre directement le réseau choisi avec l'image
   const file = new File([blob], "mistdrop-story.png", { type: "image/png" });
   if (navigator.canShare?.({ files: [file] })) {
@@ -301,8 +314,8 @@ const nav = () => {
   return h("div", { className: "topbar", id: "dock-nav", role: "banner" },
     h("a", { href: "/jouer", className: "brand" }, h("img", { src: "/logo.png", alt: "", width: 34, height: 34 }), "MistDrop"),
     h("nav", { className: "menu", ariaLabel: "Navigation principale" }, ...NAV.map(([k, href, ic, label]) => {
-      const props = { className: "ni" + (k === cur ? " on" : "") + (k === "share" ? " mid" : ""), ariaLabel: label, title: label };
-      const kids = [ico(ic), k === "boite" ? badge() : null];
+      const props = { className: "ni" + (k === cur ? " on" : "") + (k === "share" ? " ctr" : ""), ariaLabel: label, title: label };
+      const kids = [ico(ic), h("span", { className: "nl" }, label), k === "boite" ? badge() : null];
       if (!href) return h("button", { type: "button", ...props, onclick: act(() => shareStory(pf(), ownCard(pf()))) }, ...kids);
       return h("a", { href, ...props, onclick: () => { if (k === "fav") tab = "fav"; if (k === "boite") tab = "all"; } }, ...kids);
     })),
@@ -432,13 +445,30 @@ const views = {
         }, "soft")),
       mineLbl, mine, h("span", { className: "lbl" }, "Idées"), chips,
       pbtn("Au hasard 🎲", () => { const q = PROMPTS[Math.floor(Math.random() * PROMPTS.length)]; input.value = q; return persist(q === PROMPTS[0] ? "" : q); }, "soft"));
+    const hist = (() => { try { return JSON.parse(store.get("hist") || "[]"); } catch { return []; } })();
+    const done = store.get("sh") === new Date().toDateString();
+    const dots = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(Date.now() - (6 - i) * 864e5), on = hist.includes(d.toDateString());
+      return h("span", { className: "hd" + (on ? " on" : "") + (i === 6 ? " now" : "") }, h("i", {}, on ? ico(ICONS.check) : null), h("small", {}, d.toLocaleDateString("fr-FR", { weekday: "narrow" })));
+    });
     const lv = LEVELS.reduce((a, [m], k) => list.length >= m ? k : a, 0), nextAt = LEVELS[lv + 1]?.[0], prevAt = LEVELS[lv][0];
     if (+store.get("lv") < lv) setTimeout(() => { toast("🎉 Niveau " + lv + " : " + LEVELS[lv][1]); sfx.send(); }, 900);
     store.set("lv", lv);
-    const levelCard = h("div", { className: "card lvl" }, h("div", { className: "lvl-h" }, h("b", {}, "Niveau " + lv + " · " + LEVELS[lv][1]), h("span", { className: "muted" }, nextAt ? list.length + " / " + nextAt : "Max 👑")),
-      h("div", { className: "lv-bar" }, h("i", { style: "width:" + (nextAt ? Math.round((list.length - prevAt) / (nextAt - prevAt) * 100) : 100) + "%" })),
-      h("p", {}, nextAt ? "Encore " + (nextAt - list.length) + " message" + (nextAt - list.length > 1 ? "s" : "") + " pour passer au niveau suivant." : "Tu as atteint le niveau maximum."));
-    const streakCard = h("div", { className: "card streak" }, h("span", { className: "flame" }, "🔥"), h("div", {}, h("b", {}, streak + (streak > 1 ? " jours d’affilée" : " jour")), h("p", {}, "Reviens chaque jour pour garder ta série")));
+    const canAlert = !native && "Notification" in window && Notification.permission === "default";
+    const habit = h("section", { className: "card habit" },
+      h("div", { className: "hh" }, h("span", { className: "flame" }, "🔥"),
+        h("div", {}, h("b", {}, streak + (streak > 1 ? " jours d’affilée" : " jour")), h("small", {}, "Reviens demain pour atteindre " + (streak + 1) + " jours"))),
+      h("div", { className: "hdots" }, ...dots),
+      h("div", { className: "mission" + (done ? " ok" : "") }, h("span", { className: "mk" }, done ? ico(ICONS.check) : null),
+        h("span", {}, "Objectif du jour : partage ton lien en story"),
+        done ? null : btn("Partager", () => shareStory(pf(), ownCard(pf())), "pri")),
+      h("div", {}, h("div", { className: "lvl-h" }, h("b", {}, "Niveau " + lv + " · " + LEVELS[lv][1]), h("span", { className: "muted" }, nextAt ? list.length + " / " + nextAt : "Max 👑")),
+        h("div", { className: "lv-bar", style: "margin-top:10px" }, h("i", { style: "width:" + (nextAt ? Math.round((list.length - prevAt) / (nextAt - prevAt) * 100) : 100) + "%" }))),
+      canAlert ? pbtn("Être prévenu quand quelqu’un m’écrit", async () => {
+        store.set("alerts", "1");
+        if (await Notification.requestPermission() !== "granted") throw new Error("Autorise les notifications dans ton navigateur.");
+        toast("Alertes activées"); await start();
+      }, "soft", ICONS.bell) : null);
     return [
       nav(),
       !u.open && h("p", { className: "warn" }, "Ta boîte est fermée : rouvre-la dans les réglages pour recevoir des messages."),
@@ -446,11 +476,12 @@ const views = {
       h("div", { className: "cols" },
         h("div", { className: "num" }, h("p", { className: "hello" }, "Salut, ", h("b", {}, "@" + u.pseudo)), total, h("p", { className: "muted" }, "messages reçus")),
         h("div", { className: "actions-wrap" }, actions, h("p", { className: "hint left" }, "Touche un réseau : l’image de ta carte est créée et prête pour ta story.")),
+        habit,
         h("section", { className: "cardbox" }, h("h2", { className: "sec" }, "Ta carte"),
           h("div", { className: "hero" }, sticker(HEAD, qText(), NET[pf()].color)),
           h("div", { className: "urlrow" }, h("span", { className: "urltxt" }, myUrl().replace(/^https?:\/\//, "")),
             h("button", { type: "button", className: "ib", ariaLabel: "Copier le lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy)))),
-        picker, streakCard, levelCard,
+        picker,
         h("div", { className: "stats" }, stat(u.unread, "non lus", ICONS.mail, "#ff7a3d", "/boite"), stat(week, "cette semaine", ICONS.send, "#8b5cf6", "/boite")),
         h("div", { className: "actw" }, activity(list)),
         h("a", { href: "/dons", className: "card getapp" }, h("span", { className: "stat-i", style: "background:#ff6b8b" }, ico(ICONS.heart)), h("div", {}, h("b", {}, "Soutenir MistDrop"), h("p", {}, "100 % gratuit, sans pub : un don nous aide")), ico(ICONS.right, "chev")),
@@ -515,29 +546,70 @@ const views = {
   },
 
   settings() {
-    const u = cfg.user, open = h("input", { type: "checkbox", name: "open", checked: u.open });
-    const mk = (name, ph, type = "text") => h("input", { name, placeholder: ph, type, required: type === "password", ariaLabel: ph, autocomplete: "off" });
-    const form = (title, fields, label, submit, cls = "pri") => h("form", { className: "card", onsubmit: act(e => submit(Object.fromEntries(new FormData(e.target)))) }, h("h3", {}, title), ...fields, h("button", { className: "pillbtn " + cls }, label));
-    const sw = (label, sub, on, fn) => { const i = h("input", { type: "checkbox", checked: on }); i.onchange = () => fn(i.checked); return h("label", { className: "row switch" }, h("span", {}, label, h("small", { className: "muted" }, sub)), i, h("i", { className: "trk" })); };
-    const words = mk("words", "Mots à bloquer, séparés par des virgules"); words.value = u.words;
-    return [nav(), h("header", { className: "top" }, h("h1", { className: "pgt" }, "Réglages")),
-      h("div", { className: "grid2" },
-        h("div", { className: "card me full" }, mascot("sm"), h("div", {}, h("b", {}, "@" + u.pseudo), h("small", {}, myUrl().replace(/^https?:\/\//, "")))),
-        form("Ma boîte", [words, h("label", { className: "row switch" }, h("span", {}, "Recevoir des messages", h("small", { className: "muted" }, "Désactive pour fermer ta boîte")), open, h("i", { className: "trk" }))], "Enregistrer",
-          async d => { await save({ words: d.words, open: !!d.open }); toast("Enregistré"); }),
-        card(h("h3", {}, "Sons et notifications"),
-          sw("Sons", "Un petit son à chaque touche", store.get("snd") !== "0", v => { store.set("snd", v ? "1" : "0"); if (v) sfx.ok(); }),
-          sw("Alertes", "Être prévenu quand quelqu’un t’écrit", store.get("alerts") !== "0", async v => {
-            store.set("alerts", v ? "1" : "0");
-            if (v && "Notification" in window && Notification.permission === "default") { const r = await Notification.requestPermission(); if (r !== "granted") toast("Autorise les notifications dans ton navigateur."); }
-            else if (v && !native && "Notification" in window && Notification.permission === "denied") toast("Notifications bloquées dans ton navigateur.");
-          })),
-        form("Sécurité", [mk("old", "Ancien mot de passe", "password"), mk("password", "Nouveau mot de passe", "password")], "Changer le mot de passe", async d => { await api("password", "POST", d); await go("/connexion"); }, "soft"),
-        card(h("h3", {}, "Mon compte"),
-          btn("Exporter mes données", async () => download(new Blob([JSON.stringify(await api("export"), null, 2)]), "mes-donnees.json"), "pillbtn soft"),
-          btn("Me déconnecter", async () => { await api("logout", "POST"); await go("/"); }, "pillbtn soft"),
-          h("div", { className: "links" }, !native && link("Télécharger l’app", "/telecharger", "u"), link("Soutenir MistDrop", "/dons", "u"), link("Aide", "/aide", "u"), link("Confidentialité et règles", "/confidentialite", "u"))),
-        form("Supprimer mon compte", [h("p", {}, "Tous tes messages seront supprimés définitivement."), mk("password", "Mot de passe", "password")], "Supprimer mon compte", async d => { await api("account", "DELETE", d); await go("/"); }, "soft danger"))];
+    const u = cfg.user, sv = t => h("span", { className: "sv" }, t);
+    const si = icon => h("span", { className: "si" }, ico(icon));
+    const row = (icon, label, right, fn, cls = "") => h("button", { type: "button", className: "srow " + cls, onclick: act(fn) }, si(icon), h("span", { className: "sl" }, label), right, ico(ICONS.right, "chev"));
+    const rowLink = (icon, label, href) => h("a", { href, className: "srow" }, si(icon), h("span", { className: "sl" }, label), ico(ICONS.right, "chev"));
+    const toggle = (icon, label, sub, on, fn) => {
+      const i = h("input", { type: "checkbox", checked: on }); i.onchange = act(() => fn(i.checked));
+      return h("label", { className: "srow switch" }, si(icon), h("span", { className: "sl" }, label, sub && h("small", {}, sub)), i, h("i", { className: "trk" }));
+    };
+    const open = (icon, label, right, panel) => { panel.hidden = true; panel.classList.add("spanel"); return [row(icon, label, right, () => { panel.hidden = !panel.hidden; }), panel]; };
+    const field = (name, ph, type = "password") => h("input", { name, placeholder: ph, type, ariaLabel: ph, autocomplete: "off", required: type === "password" });
+    const mini = (fields, label, submit, cls = "pri") => h("form", { onsubmit: act(e => submit(Object.fromEntries(new FormData(e.target)))) }, ...fields, h("button", { className: "pillbtn " + cls }, label));
+    const group = (title, ...rows) => [h("h2", { className: "gt" }, title), h("div", { className: "sgroup" }, ...rows.flat())];
+
+    /* apparence */
+    const THEMES = [["system", "Système"], ["light", "Clair"], ["dark", "Sombre"]], themeBox = h("div", { className: "themes", role: "radiogroup", ariaLabel: "Apparence" });
+    const drawTheme = () => {
+      const cur = store.get("theme") || "system";
+      themeBox.replaceChildren(...THEMES.map(([k, l]) => h("button", { type: "button", role: "radio", ariaChecked: String(cur === k), className: "th" + (cur === k ? " on" : ""), onclick: () => { store.set("theme", k); applyTheme(); drawTheme(); } },
+        h("span", { className: "tp tp-" + k }, cur === k ? h("i", { className: "tk" }, ico(ICONS.check)) : null), l)));
+    };
+    drawTheme();
+
+    /* ma boîte */
+    const words = field("words", "Mots à bloquer, séparés par des virgules", "text"); words.value = u.words;
+    const nWords = u.words.split(",").filter(x => x.trim()).length;
+    const wordsPanel = mini([words], "Enregistrer", async d => { await save({ words: d.words }); toast("Enregistré"); });
+
+    /* partage */
+    const netVal = sv(NET[pf()].name), netPanel = h("div", {}, pills(pf(), k => { netVal.textContent = NET[k].name; }));
+
+    /* compte */
+    const pwPanel = mini([field("old", "Ancien mot de passe"), field("password", "Nouveau mot de passe (10 caractères min.)")], "Changer le mot de passe", async d => { await api("password", "POST", d); await go("/connexion"); }, "soft");
+    const delPanel = mini([h("p", { className: "muted" }, "Tous tes messages seront supprimés définitivement."), field("password", "Mot de passe")], "Supprimer mon compte", async d => { await api("account", "DELETE", d); await go("/"); }, "soft danger");
+
+    return [nav(), h("div", { className: "sset" },
+      h("header", { className: "top" }, h("h1", { className: "pgt" }, "Réglages")),
+      h("div", { className: "card me" }, mascot("sm"), h("div", {}, h("b", {}, "@" + u.pseudo), h("small", {}, myUrl().replace(/^https?:\/\//, "")))),
+      h("h2", { className: "gt" }, "Apparence"), themeBox,
+      ...group("Ma boîte",
+        toggle(ICONS.mail, "Recevoir des messages", "Désactive pour fermer ta boîte", u.open, async v => { await save({ open: v }); toast(v ? "Boîte ouverte" : "Boîte fermée"); }),
+        row(ICONS.send, "Ma question", sv(qText()), () => go("/jouer")),
+        open(ICONS.shield, "Mots bloqués", sv(nWords ? nWords + (nWords > 1 ? " mots" : " mot") : "Aucun"), wordsPanel)),
+      ...group("Notifications",
+        toggle(ICONS.bell, "Alertes", "Être prévenu quand quelqu’un t’écrit", store.get("alerts") !== "0", async v => {
+          store.set("alerts", v ? "1" : "0");
+          if (v && "Notification" in window && Notification.permission === "default") { if (await Notification.requestPermission() !== "granted") toast("Autorise les notifications dans ton navigateur."); }
+          else if (v && !native && "Notification" in window && Notification.permission === "denied") toast("Notifications bloquées dans ton navigateur.");
+        }),
+        toggle(ICONS.star, "Sons", "Un petit son à chaque touche", store.get("snd") !== "0", v => { store.set("snd", v ? "1" : "0"); if (v) sfx.ok(); }),
+        toggle(ICONS.check, "Vibrations", "Un léger retour au toucher", store.get("hap") !== "0", v => { store.set("hap", v ? "1" : "0"); if (v) navigator.vibrate?.(10); })),
+      ...group("Partage",
+        open(ICONS.share, "Réseau par défaut", netVal, netPanel),
+        row(ICONS.link, "Copier mon lien", sv(myUrl().replace(/^https?:\/\//, "")), () => copy(myUrl()))),
+      ...group("Compte",
+        open(ICONS.lock, "Mot de passe", null, pwPanel),
+        row(ICONS.down, "Exporter mes données", null, async () => download(new Blob([JSON.stringify(await api("export"), null, 2)]), "mes-donnees.json")),
+        row(ICONS.left, "Me déconnecter", null, async () => { await api("logout", "POST"); await go("/"); })),
+      ...group("À propos",
+        !native && rowLink(ICONS.down, "Télécharger l’app", "/telecharger"),
+        rowLink(ICONS.heart, "Soutenir MistDrop", "/dons"),
+        rowLink(ICONS.mail, "Aide", "/aide"),
+        rowLink(ICONS.shield, "Confidentialité et règles", "/confidentialite")),
+      ...group("Zone sensible", open(ICONS.trash, "Supprimer mon compte", null, delPanel)),
+      h("p", { className: "hint ver" }, "MistDrop · Réseau 100 % français"))];
   },
 
   async profile(pseudo) {
