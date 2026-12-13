@@ -315,7 +315,7 @@ const IMG_THEMES = {
   custom: { name: "Perso", bg: ["#000"], pill: "rgba(0,0,0,.3)", ink: "#fff", foot: "#fff" },
   night: { name: "Sombre", bg: ["#0d0c12"], pill: "#1c1a25", ink: "#f1eff7", foot: "#8b8898" },
   light: { name: "Clair", bg: ["#f3f3f7"], pill: "#ffffff", ink: "#15151b", foot: "#6c6a78" },
-  aurora: { name: "Aurore", bg: ["#2a1752", "#2563eb", "#ff7a3d"], pill: "rgba(255,255,255,.2)", ink: "#ffffff", foot: "rgba(255,255,255,.85)" },
+  aurora: { name: "Aurore", bg: ["#2a1752", "#7c3aed", "#ff7a3d"], pill: "rgba(255,255,255,.2)", ink: "#ffffff", foot: "rgba(255,255,255,.85)" },
   net: { name: "Couleur", bg: null, pill: "rgba(0,0,0,.3)", ink: "#ffffff", foot: "rgba(255,255,255,.9)" },
 };
 
@@ -434,7 +434,7 @@ const shrink = async file => {
   c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", .82);
 };
 
-const PRESETS = [["Aurore", "#2a1752", "#ff7a3d", "#d8c9ff"], ["Violet", "#12051f", "#a21caf", "#f0abfc"], ["Océan", "#03254c", "#2ec4e6", "#bfe3ff"], ["Bonbon", "#ff5c93", "#ffc4d9", "#ffe2a8"], ["Forêt", "#0b3d2e", "#7bd88f", "#c0f0d8"], ["Nuit", "#050507", "#2b2742", "#2f8cf0"], ["Feu", "#7a0c0c", "#ffb000", "#ffe2a8"], ["Mono", "#000000", "#555560", "#ffffff"]];
+const PRESETS = [["Aurore", "#2a1752", "#ff7a3d", "#d8c9ff"], ["Violet", "#12051f", "#a21caf", "#f0abfc"], ["Océan", "#03254c", "#2ec4e6", "#bfe3ff"], ["Bonbon", "#ff5c93", "#ffc4d9", "#ffe2a8"], ["Forêt", "#0b3d2e", "#7bd88f", "#c0f0d8"], ["Nuit", "#050507", "#2b2742", "#8b5cf6"], ["Feu", "#7a0c0c", "#ffb000", "#ffe2a8"], ["Mono", "#000000", "#555560", "#ffffff"]];
 
 function studio() {
   let P = custom(), tab = "presets", mine = [], busy = false, dirty = false, saveT;
@@ -629,7 +629,6 @@ TABS.forEach(([k, href, ic, label]) => {
   const a = h("a", { href, className: "ni", ariaLabel: label, title: label, onclick: () => { if (k === "boite") tab = "all"; } }, ico(ic), h("span", { className: "nl" }, label));
   a.dataset.k = k; navEl.append(a);
 });
-navEl.insertBefore(h("button", { type: "button", className: "fab", ariaLabel: "Partager mon lien", onclick: act(() => openShare(pf())) }, ico(ICONS.share)), navEl.querySelector('[data-k="classement"]'));
 document.body.append(navEl);
 const syncNav = (show = !navEl.hidden) => {
   navEl.hidden = !show;
@@ -752,7 +751,7 @@ const views = {
   },
 
   login() {
-    const [l1, i1] = pillInput("pseudo", "pseudo", "text", "@"), [l2, i2] = pillInput("password", "mot de passe", "password"), b = nextBtn("Me connecter"), cap = { box: "", token: () => "", reset() { } };
+    const [l1, i1] = pillInput("pseudo", "pseudo", "text", "@"), [l2, i2] = pillInput("password", "mot de passe", "password"), b = nextBtn("Me connecter"), cap = captchaBox();
     const chk = () => { b.disabled = !(i1.value && i2.value); }; i1.oninput = chk; i2.oninput = chk;
     const f = h("form", { className: "fs", onsubmit: act(async () => { const captcha = cap.token(); try { await api("login", "POST", { pseudo: i1.value.trim(), password: i2.value, captcha }); } catch (e) { cap.reset(); throw e; } await go("/accueil"); }) }, l1, l2, cap.box, b, link("Créer un compte", "/age", "ghost"), h("p", { className: "hint" }, link("Mot de passe oublié ?", "/recuperation", "u")));
     setTimeout(() => i1.focus(), 50);
@@ -761,7 +760,7 @@ const views = {
 
   recover() {
     const [l0, i0] = pillInput("pseudo", "pseudo", "text", "@"), [l1, i1] = pillInput("code", "code de récupération", "text"), [l2, i2] = pillInput("password", "nouveau mot de passe", "password");
-    const b = nextBtn("Réinitialiser"), cap = { box: "", token: () => "", reset() { } };
+    const b = nextBtn("Réinitialiser"), cap = captchaBox();
     i1.autocomplete = "off"; i1.autocapitalize = "characters"; i1.spellcheck = false; i2.autocomplete = "new-password";
     const chk = () => { b.disabled = !(i0.value.trim().length >= 3 && i1.value.replace(/[^a-z0-9]/gi, "").length >= 16 && i2.value.length >= 10); };
     i0.oninput = () => { i0.value = i0.value.toLowerCase().replace(/\s/g, ""); chk(); }; i1.oninput = chk; i2.oninput = chk;
@@ -784,21 +783,23 @@ const views = {
     const rankSub = h("small", {}, meC ? meText(meC.d) : "\u00a0"); loadMe().then(m => { rankSub.textContent = meText(m); });
     const canAlert = pushOK() && !!cfg.vapid && Notification.permission === "default";
     return [
+      h("header", { className: "htop" }, mascot("sm"), iconLink(ICONS.set, "/reglages", "Réglages")),
+      h("h1", { className: "greet" }, hr >= 18 || hr < 5 ? "Bonsoir" : "Bonjour", h("b", {}, "@" + u.pseudo)),
       u.open ? null : h("a", { href: "/reglages", className: "warn" }, "Ta boîte est fermée. Touche ici pour la rouvrir."),
-      h("section", { className: "wallet" },
-        h("a", { href: "/classement", className: "peek p1" }, h("span", {}, "Classement"), rankSub),
-        h("button", { type: "button", className: "peek p2", onclick: act(showStreak) }, h("span", {}, "Série"), h("small", {}, streak + (streak > 1 ? " jours" : " jour"))),
-        h("div", { className: "balance notch" },
-          h("div", { className: "bhead" }, h("span", {}, "Ma boîte MistDrop"), h("button", { type: "button", ariaLabel: "Actualiser", onclick: act(start) }, "⟳")),
-          h("button", { type: "button", className: "bpill", onclick: act(() => copy(myUrl())) }, "@" + u.pseudo, ico(ICONS.copy)),
-          h("small", {}, "Messages reçus"),
-          h("a", { href: "/boite", className: "bnum", onclick: () => { tab = "all"; } }, num, u.unread ? h("em", { className: "pop" }, u.unread + " non lu" + (u.unread > 1 ? "s" : "")) : null),
-          h("small", {}, today ? "+" + fmtN(today) + " aujourd’hui" : "Rien de nouveau aujourd’hui"), spark)),
-      h("div", { className: "acts" },
-        ...[["↗", "Partager", () => openShare(pf())], ["↓", "Boîte", () => { tab = "all"; return go("/boite"); }], ["+", "Story", () => go("/perso")]].map(([sym, label, fn]) =>
-          h("button", { type: "button", onclick: act(fn) }, h("i", {}, sym), h("span", { className: "notch" }, label)))),
-      h("button", { type: "button", className: "card rowcard ask-q", onclick: act(openQuestion) }, SI(ICONS.edit), h("span", { className: "sl" }, "Ta question", h("small", {}, qText())), ico(ICONS.right, "chev")),
-      PAGES.recent(list),
+      h("section", { className: "card hero" },
+        h("a", { href: "/boite", className: "tally", ariaLabel: "Ouvrir ma boîte", onclick: () => { tab = "all"; } },
+          h("div", { className: "tally-top" }, h("span", {}, "Messages reçus"), u.unread ? h("span", { className: "pop" }, u.unread + (u.unread > 1 ? " non lus" : " non lu")) : null),
+          h("div", { className: "tally-row" }, num, spark),
+          h("p", { className: "cap" }, total ? (today ? "+" + fmtN(today) + " aujourd’hui" : "Rien de nouveau aujourd’hui") : "Partage ton lien pour recevoir ton premier message.")),
+        h("div", { className: "linkrow" }, h("span", { className: "urltxt" }, myUrl().replace(/^https?:\/\//, "")),
+          h("button", { type: "button", className: "ib", ariaLabel: "Copier le lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy))),
+        pbtn("Partager mon lien", () => openShare(pf()), "pri", ICONS.share)),
+      h("div", { className: "bento" },
+        h("button", { type: "button", className: "tile tall", onclick: act(openQuestion) }, h("small", {}, "Ta question"), h("span", { className: "q" }, qText()), h("span", { className: "go" }, ico(ICONS.edit))),
+        h("a", { href: "/boite", className: "tile", onclick: () => { tab = "unread"; } }, h("small", {}, "Non lus"), h("b", { className: "big" }, fmtN(u.unread))),
+        h("button", { type: "button", className: "tile", onclick: act(showStreak) }, h("small", {}, "Série"), h("b", { className: "big flame" }, ico(ICONS.flame), String(streak)))),
+      h("a", { href: "/classement", className: "card rowcard" }, SI(ICONS.trophy),
+        h("span", { className: "sl" }, "Classement", rankSub), ico(ICONS.right, "chev")),
       canAlert ? pbtn("Être prévenu quand quelqu’un m’écrit", async () => {
         store.set("alerts", "1"); await pushOn();
         pushFor = cfg.user.pseudo; toast("Alertes activées"); await start();
@@ -959,10 +960,10 @@ const views = {
     const ideas = h("div", { className: "chips" }, ...starters.map(s => h("button", { type: "button", className: "chip", onclick: () => { text.value = s; text.oninput(); text.focus(); } }, s.trim())));
     const box = h("div", { className: "send" });
     const sent = () => box.replaceChildren(h("div", { className: "done" }, h("div", { className: "tick" }, ico(ICONS.check)), h("b", {}, "Message envoyé"), h("p", { className: "muted" }, "@" + p.pseudo + " ne saura pas que c’est toi."), btn("Envoyer un autre message", () => go(location.pathname), "pillbtn soft")));
-    const f = h("form", { className: "sf", onsubmit: act(async e => { await api("drop/" + p.pseudo, "POST", { ...Object.fromEntries(new FormData(e.target)), t: Date.now() - t0 }); PAGES.logSent(p.pseudo, text.value); store.set(dk, ""); sent(); }) },
+    const f = h("form", { className: "sf", onsubmit: act(async e => { await api("drop/" + p.pseudo, "POST", { ...Object.fromEntries(new FormData(e.target)), t: Date.now() - t0 }); store.set(dk, ""); sent(); }) },
       sticker(HEAD, p.prompt || QUESTION), ideas, text, hp, count, h("button", { className: "pillbtn pri" }, ico(ICONS.send), "Envoyer"), h("p", { className: "note" }, ico(ICONS.lock), "Anonyme, sans inscription"));
     box.append(h("div", { className: "phead" }, av(p), h("div", {}, h("b", {}, "@" + p.pseudo), h("span", {}, "Reçoit tes messages anonymes"))), p.open ? f : h("p", { className: "pad muted" }, "Cette boîte est fermée."));
-    return [box, blk("Toi aussi", lst(lrow(ICONS.right, "Voir son profil", null, "/@" + p.pseudo + "/profil"), lrow(ICONS.link, "Créer mon lien", "Gratuit, en 30 secondes", "/age"), lrow(ICONS.shield, "Règles et confidentialité", null, "/confidentialite")))];
+    return [box, blk("Toi aussi", lst(lrow(ICONS.link, "Créer mon lien", "Gratuit, en 30 secondes", "/age"), lrow(ICONS.shield, "Règles et confidentialité", null, "/confidentialite")))];
   },
 
   perso() { return [head("Ma story", "Crée ta story avec les couleurs que tu veux"), studio()]; },
@@ -1139,7 +1140,7 @@ function unavailableProfile(pseudo, status) {
       cfg?.user ? link("Retour à l’accueil", "/accueil", "ghost") : link("J’ai déjà un compte", "/connexion", "ghost")));
 }
 
-const FLAME = '<svg viewBox="0 0 120 140" aria-hidden="true"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0abfc"/><stop offset=".55" stop-color="#c026d3"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs><path fill="url(#fg)" d="M58 4c6 26 46 46 46 84 0 28-20 48-45 48S14 117 14 90c0-18 9-32 20-42 1 13 7 20 14 22C40 44 46 22 58 4z"/><path fill="#fae8ff" opacity=".85" d="M60 68c4 16 22 24 22 44 0 13-10 21-22 21s-22-8-22-21c0-12 8-18 12-27 2 7 5 10 9 11-3-10-2-19 1-28z"/></svg>';
+const FLAME = '<svg viewBox="0 0 120 140" aria-hidden="true"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0abfc"/><stop offset=".55" stop-color="#c026d3"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs><path fill="url(#fg)" d="M58 4c6 26 46 46 46 84 0 28-20 48-45 48S14 117 14 90c0-18 9-32 20-42 1 13 7 20 14 22C40 44 46 22 58 4z"/><path fill="#fae8ff" opacity=".85" d="M60 68c4 16 22 24 22 44 0 13-10 21-22 21s-22-8-22-21c0-12 8-18 12-27 2 7 5 10 9 11-3-10-2-19 1-28z"/></svg>';
 function showStreak() {
   const n = touchStreak(), done = (n - 1) % 7 + 1, first = n - done;
   store.set("seenStreak", new Date().toDateString());
@@ -1161,12 +1162,13 @@ const swap = fn => {
 };
 let navTok = 0;
 const go = async path => { history.pushState(null, "", path); await start(); };
-const AUTHED = ["accueil", "boite", "classement", "reglages", "perso", "moi"], LEGACY = ["jouer", "messages", "amis", "groupes", "groupe", "profil"];
+const AUTHED = ["accueil", "boite", "classement", "reglages", "perso"], LEGACY = ["jouer", "messages", "amis", "groupes", "groupe", "profil"];
 
 let shownPath = "";
 async function start() {
   try {
     if (!cfg) cfg = await api("config");
+    if (!cfg.human) return swap(gate);
     noteUnread(cfg); if (cfg.user) { liveInit(); setTimeout(askAlerts, 900); api("inbox").catch(() => { }); if (pushFor !== cfg.user.pseudo) { pushFor = cfg.user.pseudo; pushSync(); } }
     const first = !launched; launched = true;
     store.set("ob", cfg.user ? "" : JSON.stringify({ m: ob.m, y: ob.y, ageOk: ob.ageOk, plat: ob.plat, pseudo: ob.pseudo }));
@@ -1186,8 +1188,8 @@ async function start() {
     if ((s0 === "plateforme" || s0 === "pseudo") && !ob.ageOk) return go("/age");
     if (s0 === "motdepasse" && !/^[a-z0-9_]{3,20}$/.test(ob.pseudo)) return go("/pseudo");
 
-    const V = p.startsWith("/@") && seg[1] === "profil" ? () => PAGES.membre(seg[0].slice(1)) : p.startsWith("/@") ? () => views.profile(decodeURIComponent(p.slice(2)))
-      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, recuperation: views.recover, moi: PAGES.moi, accueil: views.accueil, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), classement: views.classement, reglages: views.settings, perso: views.perso, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits }[s0] || views.splash;
+    const V = p.startsWith("/@") ? () => views.profile(decodeURIComponent(p.slice(2)))
+      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, recuperation: views.recover, accueil: views.accueil, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), classement: views.classement, reglages: views.settings, perso: views.perso, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits }[s0] || views.splash;
     const tok = ++navTok, slow = setTimeout(() => app.classList.add("loading"), 140);
     let view; try { view = await V(); } finally { clearTimeout(slow); app.classList.remove("loading"); }
     if (tok !== navTok) return;
@@ -1198,7 +1200,6 @@ async function start() {
       syncNav(shell && !(s0 === "boite" && seg[1]));
       document.body.classList.toggle("app", shell); document.body.classList.toggle("step", steps);
       $("#nav").replaceChildren(...(cfg.user ? [] : [link("Connexion", "/connexion", "btn")]));
-      PAGES.top(shell, p.startsWith("/@") ? "membre" : s0);
       app.className = shell ? "appmain" : p.startsWith("/@") ? "narrow" : "page"; app.dataset.v = p.startsWith("/@") ? "profile" : s0 || "splash";
       app.replaceChildren(...list); scrollTo({ top: restoreY ?? (same ? y : 0), behavior: "instant" }); restoreY = null; saveState();
       if (s0 === "accueil" && !$(".streak") && store.get("seenStreak") !== new Date().toDateString()) showStreak();

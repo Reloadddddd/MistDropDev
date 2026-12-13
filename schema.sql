@@ -13,5 +13,3 @@ CREATE UNIQUE INDEX IF NOT EXISTS blocks_u ON blocks(uid,sender);
 CREATE UNIQUE INDEX IF NOT EXISTS styles_u ON styles(uid,name);
 CREATE INDEX IF NOT EXISTS msgs_uid ON msgs(uid);
 CREATE INDEX IF NOT EXISTS push_uid ON push(uid);
-CREATE TABLE IF NOT EXISTS profiles(uid INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, name TEXT, status TEXT, activity TEXT, bio TEXT, avatar TEXT);
-CREATE TABLE IF NOT EXISTS portfolio(id SERIAL PRIMARY KEY, uid INTEGER REFERENCES users(id) ON DELETE CASCADE, title TEXT, text TEXT, link TEXT, image TEXT, at BIGINT);

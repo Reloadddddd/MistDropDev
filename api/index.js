@@ -4,11 +4,11 @@ import { waitUntil } from "@vercel/functions";
 
 const PROMPT = "Écris-moi de façon anonyme";
 const BANNED = ["suicide-toi", "tue-toi", "crève", "pute", "salope", "connard", "pédé", "nègre"];
-const DAY = 86400, SESSION_TTL = 90 * DAY, GATE_TTL = 12 * 3600;
+const DAY = 86400, SESSION_TTL = 7 * DAY, GATE_TTL = 12 * 3600;
 const RANGES = { week: 7 * DAY, month: 30 * DAY, all: 0 };
 const ITER = 600000;
 const RESERVED = new Set(["admin", "administrator", "root", "support", "moderateur", "moderator", "mistdrop", "officiel", "official", "system", "api", "null", "undefined",
-  "accueil", "boite", "classement", "reglages", "perso", "telecharger", "dons", "aide", "confidentialite", "credits", "connexion", "inscription", "recuperation", "age", "plateforme", "pseudo", "motdepasse", "moi"]);
+  "accueil", "boite", "classement", "reglages", "perso", "telecharger", "dons", "aide", "confidentialite", "credits", "connexion", "inscription", "recuperation", "age", "plateforme", "pseudo", "motdepasse"]);
 
 let sql;
 const query = (text, ...params) => ({
@@ -158,8 +158,6 @@ async function ensureSchema() {
     "ALTER TABLE styles ADD COLUMN IF NOT EXISTS name TEXT",
     "ALTER TABLE styles ADD COLUMN IF NOT EXISTS data TEXT",
     "ALTER TABLE styles ADD COLUMN IF NOT EXISTS at BIGINT",
-    "CREATE TABLE IF NOT EXISTS profiles(uid INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, name TEXT, status TEXT, activity TEXT, bio TEXT, avatar TEXT)",
-    "CREATE TABLE IF NOT EXISTS portfolio(id SERIAL PRIMARY KEY, uid INTEGER REFERENCES users(id) ON DELETE CASCADE, title TEXT, text TEXT, link TEXT, image TEXT, at BIGINT)",
     "CREATE UNIQUE INDEX IF NOT EXISTS users_u ON users(pseudo)",
     "CREATE UNIQUE INDEX IF NOT EXISTS rate_u ON rate(k)",
     "CREATE UNIQUE INDEX IF NOT EXISTS blocks_u ON blocks(uid,sender)",
@@ -175,38 +173,6 @@ END $$`,
     try { await sql.query(q); }
     catch (e) { schema = null; console.error("schema", e.code || "", e.message); }
   }
-}
-
-const IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/;
-async function profiles(path, method, body, user, ip) {
-  const txt = (v, max) => typeof v === "string" ? v.trim().slice(0, max) : "";
-  const img = v => typeof v === "string" && v.length < 190000 && IMG.test(v) ? v : "";
-  if (path.startsWith("u/")) {
-    const u = await query("SELECT id,pseudo FROM users WHERE pseudo=$1", path.slice(2).toLowerCase()).one();
-    if (!u) throw new Fail("Profil introuvable.", 404);
-    if (method === "POST") {
-      await limit("urep" + ip, 5, 3600);
-      await query("INSERT INTO reports(uid,text,sender,at) VALUES($1,$2,$3,$4)", u.id, "[profil] @" + u.pseudo, ip, now()).run();
-      return json({ ok: 1 });
-    }
-    const p = await query("SELECT name,status,activity,bio,avatar FROM profiles WHERE uid=$1", u.id).one();
-    const items = await query("SELECT id,title,text,link,image FROM portfolio WHERE uid=$1 ORDER BY id DESC", u.id).all();
-    return json({ pseudo: u.pseudo, name: "", activity: "", bio: "", avatar: "", ...p, status: p?.status || "online", items });
-  }
-  if (!user) throw new Fail("Connecte-toi.", 401);
-  if (path === "profile" && method === "POST") {
-    const status = ["online", "idle", "dnd", "invisible"].includes(body.status) ? body.status : "online";
-    await query("INSERT INTO profiles(uid,name,status,activity,bio,avatar) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(uid) DO UPDATE SET name=$2, status=$3, activity=$4, bio=$5, avatar=$6", user.id, txt(body.name, 30), status, txt(body.activity, 60), txt(body.bio, 190), img(body.avatar)).run();
-  } else if (path === "portfolio" && method === "POST") {
-    const title = txt(body.title, 50), link = txt(body.link, 200);
-    if (!title) throw new Fail("Ajoute un titre.");
-    if (link && !/^https:\/\/[^\s]+$/.test(link)) throw new Fail("Le lien doit commencer par https://");
-    if (+(await query("SELECT COUNT(*) n FROM portfolio WHERE uid=$1", user.id).one()).n >= 8) throw new Fail("8 projets maximum.");
-    await query("INSERT INTO portfolio(uid,title,text,link,image,at) VALUES($1,$2,$3,$4,$5,$6)", user.id, title, txt(body.text, 200), link, img(body.image), now()).run();
-  } else if (path === "portfolio" && method === "DELETE") {
-    await query("DELETE FROM portfolio WHERE id=$1 AND uid=$2", parseInt(body.id, 10) || 0, user.id).run();
-  } else throw new Fail("Introuvable", 404);
-  return json({ ok: 1 });
 }
 
 async function api(req, env, path) {
@@ -225,9 +191,9 @@ async function api(req, env, path) {
 
   let body = {};
   if (method !== "GET") {
-    if (+req.headers.get("content-length") > (path === "profile" || path === "portfolio" ? 200000 : 4000)) throw new Fail("Requête trop grande", 413);
+    if (+req.headers.get("content-length") > 4000) throw new Fail("Requête trop grande", 413);
     const raw = await req.text();
-    if (raw.length > (path === "profile" || path === "portfolio" ? 200000 : 4000)) throw new Fail("Requête trop grande", 413);
+    if (raw.length > 4000) throw new Fail("Requête trop grande", 413);
     try { body = JSON.parse(raw || "{}"); } catch { throw new Fail("Format invalide"); }
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Fail("Format invalide");
   }
@@ -241,7 +207,7 @@ async function api(req, env, path) {
     const stat = user ? await query("SELECT COUNT(*) FILTER (WHERE seen=0 AND arch=0) unread, COUNT(*) kept FROM msgs WHERE uid=$1", user.id).one() : null;
     const unread = stat ? +stat.unread : 0, total = stat ? Math.max(+user.received || 0, +stat.kept) : 0;
     return json({
-      siteKey: env.TURNSTILE_SITE_KEY, human: true, vapid: env.VAPID_PUBLIC_KEY || null,
+      siteKey: env.TURNSTILE_SITE_KEY, human, vapid: env.VAPID_PUBLIC_KEY || null,
       user: user && { pseudo: user.pseudo, open: !!user.open, words: user.words || "", unread, total, prompt: user.prompt || "", ranked: !!user.ranked },
     });
   }
@@ -251,12 +217,12 @@ async function api(req, env, path) {
     const exp = now() + GATE_TTL;
     return json({ ok: 1 }, 200, cookie("g", `${exp}.${await hmac("gate" + exp + ip, env.APP_SECRET)}`, GATE_TTL));
   }
+  if (!human) throw new Fail("Vérification CAPTCHA requise. Recharge la page.", 403);
   await limit("api" + ip, 120, 60);
-  if (path === "profile" || path === "portfolio" || path.startsWith("u/")) return profiles(path, method, body, user, ip);
 
   if ((path === "register" || path === "login") && method === "POST") {
     await limit("auth" + ip, 10, 900);
-    if (path === "register") await captcha(body.captcha, env, clientIp, req.headers.get("host"));
+    await captcha(body.captcha, env, clientIp, req.headers.get("host"));
     const pseudo = str(body.pseudo, 3, 20).toLowerCase(), password = str(body.password, 10, 128);
     if (!/^[a-z0-9_]+$/.test(pseudo)) throw new Fail("Pseudo : lettres, chiffres et _ uniquement.");
     let u = await query("SELECT * FROM users WHERE pseudo=$1", pseudo).one(), recovery;
@@ -285,6 +251,7 @@ async function api(req, env, path) {
 
   if (path === "recover" && method === "POST") {
     await limit("rec" + ip, 8, 900);
+    await captcha(body.captcha, env, clientIp, req.headers.get("host"));
     const pseudo = str(body.pseudo, 3, 20).toLowerCase(), next = str(body.password, 10, 128), code = normCode(str(body.code, 8, 40));
     await limit("recu" + pseudo, 10, 3600);
     const u = await query("SELECT * FROM users WHERE pseudo=$1", pseudo).one();
