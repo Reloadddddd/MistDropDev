@@ -720,23 +720,24 @@ const views = {
   },
 
   pw() {
-    const [lab, inp] = pillInput("password", "mot de passe", "password"), b = nextBtn("Créer mon compte"), hint = h("p", { className: "hint" }, "10 caractères minimum.");
+    const [lab, inp] = pillInput("password", "mot de passe", "password"), b = nextBtn("Créer mon compte"), hint = h("p", { className: "hint" }, "10 caractères minimum."), cap = captchaBox();
     inp.autocomplete = "new-password";
     inp.oninput = () => { const n = inp.value.length; b.disabled = n < 10; hint.textContent = n < 10 ? "Encore " + (10 - n) + " caractère" + (10 - n > 1 ? "s" : "") : "Parfait"; };
     const f = h("form", { className: "fs", onsubmit: act(async () => {
       if (inp.value.length < 10) throw new Error("10 caractères minimum.");
-      try { await api("register", "POST", { pseudo: ob.pseudo, password: inp.value, age: true }); }
-      catch (e) { if (/pseudo/i.test(e.message)) { toast(e.message); return go("/pseudo"); } throw e; }
+      const captcha = cap.token();
+      try { await api("register", "POST", { pseudo: ob.pseudo, password: inp.value, age: true, captcha }); }
+      catch (e) { cap.reset(); if (/pseudo/i.test(e.message)) { toast(e.message); return go("/pseudo"); } throw e; }
       ob.pseudo = ""; await go("/accueil");
-    }) }, lab, b, hint);
+    }) }, lab, cap.box, b, hint);
     setTimeout(() => inp.focus(), 50);
     return screen("dark", back(), prog(4), h("h1", { className: "sh" }, "Crée un mot de passe"), f);
   },
 
   login() {
-    const [l1, i1] = pillInput("pseudo", "pseudo", "text", "@"), [l2, i2] = pillInput("password", "mot de passe", "password"), b = nextBtn("Me connecter");
+    const [l1, i1] = pillInput("pseudo", "pseudo", "text", "@"), [l2, i2] = pillInput("password", "mot de passe", "password"), b = nextBtn("Me connecter"), cap = captchaBox();
     const chk = () => { b.disabled = !(i1.value && i2.value); }; i1.oninput = chk; i2.oninput = chk;
-    const f = h("form", { className: "fs", onsubmit: act(async () => { await api("login", "POST", { pseudo: i1.value.trim(), password: i2.value }); await go("/accueil"); }) }, l1, l2, b, link("Créer un compte", "/age", "ghost"));
+    const f = h("form", { className: "fs", onsubmit: act(async () => { const captcha = cap.token(); try { await api("login", "POST", { pseudo: i1.value.trim(), password: i2.value, captcha }); } catch (e) { cap.reset(); throw e; } await go("/accueil"); }) }, l1, l2, cap.box, b, link("Créer un compte", "/age", "ghost"));
     setTimeout(() => i1.focus(), 50);
     return screen("dark", back(), h("h1", { className: "sh" }, "Content de te revoir"), f);
   },
@@ -1056,6 +1057,22 @@ function gate() {
     });
   };
   wait();
+}
+
+/* CAPTCHA propre à une action (inscription, connexion) : jeton neuf à chaque envoi */
+function captchaBox() {
+  const box = h("div", { className: "cf" }); let id, tries = 0;
+  const wait = () => {
+    if (id !== undefined) return;
+    if (!window.turnstile || !box.isConnected) return ++tries > 150 ? (box.textContent = "Le CAPTCHA n’a pas pu se charger (bloqueur de pub ?). Recharge la page.") : setTimeout(wait, 100);
+    id = turnstile.render(box, { sitekey: cfg.siteKey, theme: "dark", "timeout-callback": () => turnstile.reset(id), "expired-callback": () => turnstile.reset(id) });
+  };
+  setTimeout(wait, 50);
+  return {
+    box,
+    token() { const t = id !== undefined ? turnstile.getResponse(id) : ""; if (!t) throw new Error("Valide le CAPTCHA avant de continuer."); return t; },
+    reset() { if (id !== undefined) turnstile.reset(id); },
+  };
 }
 
 /* ───────── écran de série ───────── */

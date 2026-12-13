@@ -1,11 +1,12 @@
 {
-  "v": "2026.12.13-23",
+  "v": "2026.12.13-24",
   "releases": [
     {
-      "v": "2026.12.13-23",
+      "v": "2026.12.13-24",
       "notes": [
-        "Chiffrement des messages simplifié et fiabilisé",
-        "Nettoyage du projet : fichiers de migration retirés"
+        "CAPTCHA à la création de compte et à la connexion",
+        "Sécurité renforcée : mots de passe plus solides, limites anti-abus",
+        "Messages enregistrés sans chiffrement : plus simple et fiable"
       ]
     },
     {

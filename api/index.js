@@ -1,11 +1,13 @@
 import { neon } from "@neondatabase/serverless";
-import { seal, open, openRows } from "../lib/crypt.js";
 
 /* ───────── constantes ───────── */
 const PROMPT = "Écris-moi de façon anonyme";
 const BANNED = ["suicide-toi", "tue-toi", "crève", "pute", "salope", "connard", "pédé", "nègre"];
 const DAY = 86400, SESSION_TTL = 7 * DAY, GATE_TTL = 12 * 3600;
 const RANGES = { week: 7 * DAY, month: 30 * DAY, all: 0 };
+const ITER = 600000;                                                 // tours PBKDF2 (mots de passe)
+const RESERVED = new Set(["admin", "administrator", "root", "support", "moderateur", "moderator", "mistdrop", "officiel", "official", "system", "api", "null", "undefined",
+  "accueil", "boite", "classement", "reglages", "perso", "telecharger", "dons", "aide", "confidentialite", "credits", "connexion", "inscription", "age", "plateforme", "pseudo", "motdepasse"]);
 
 /* ───────── base de données ───────── */
 let sql;
@@ -24,13 +26,21 @@ const hex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, 
 const rand = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 const sha = async s => hex(await crypto.subtle.digest("SHA-256", enc.encode(s)));
 const hmac = async (s, key) => hex(await crypto.subtle.sign("HMAC", await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), enc.encode(s)));
-const pbkdf = async (pw, salt) => hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100000 }, await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]), 256));
+const pbkdf = async (pw, salt, iterations = ITER) => hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations }, await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]), 256));
 const cookie = (k, v, age) => `${k}=${v}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}`;
 const json = (data, status = 200, setCookie) => new Response(JSON.stringify(data), {
   status,
   headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...(setCookie && { "Set-Cookie": setCookie }) },
 });
 const parseCookies = header => Object.fromEntries(header.split(";").map(c => c.trim()).filter(Boolean).map(c => { const i = c.indexOf("="); return [c.slice(0, i), c.slice(i + 1)]; }));
+
+/* comparaison en temps constant (évite de deviner un secret par le temps de réponse) */
+const same = (a, b) => {
+  a = enc.encode(String(a)); b = enc.encode(String(b));
+  let d = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a[i] ?? 0) ^ (b[i] ?? 0);
+  return d === 0;
+};
 
 class Fail extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 
@@ -42,6 +52,20 @@ async function limit(key, max, seconds) {
        reset = CASE WHEN rate.reset < $3 THEN $2 ELSE rate.reset END
      RETURNING n`, key, t + seconds, t).one();
   if (row.n > max) throw new Fail("Trop de tentatives. Réessaie plus tard.", 429);
+}
+
+/* CAPTCHA Cloudflare : chaque jeton est à usage unique, vérifié côté serveur, pour ce site et pour cette personne */
+async function captcha(token, env, clientIp, host) {
+  await limit("cap" + clientIp, 40, 600);
+  if (typeof token !== "string" || token.length < 10 || token.length > 2048) throw new Fail("Valide le CAPTCHA.", 403);
+  const form = new FormData();
+  form.set("secret", env.TURNSTILE_SECRET); form.set("response", token);
+  if (clientIp !== "local") form.set("remoteip", clientIp);
+  let res;
+  try { res = await (await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form, signal: AbortSignal.timeout(6000) })).json(); }
+  catch { throw new Fail("Vérification CAPTCHA indisponible. Réessaie dans un instant.", 503); }
+  if (!res.success) throw new Fail("CAPTCHA refusé. Réessaie.", 403);
+  if (typeof res.hostname === "string" && host && res.hostname !== host.split(":")[0]) throw new Fail("CAPTCHA invalide pour ce site.", 403);
 }
 
 /* styles de story : seules les clés connues, au bon format, sont gardées */
@@ -69,7 +93,7 @@ const ranking = range => query(
 /* ───────── routeur ───────── */
 async function api(req, env, path) {
   const method = req.method, jar = parseCookies(req.headers.get("Cookie") || "");
-  const clientIp = req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+  const clientIp = req.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
   const ip = await hmac(clientIp, env.APP_SECRET);
 
   if (method !== "GET") {
@@ -83,6 +107,7 @@ async function api(req, env, path) {
 
   let body = {};
   if (method !== "GET") {
+    if (+req.headers.get("content-length") > 4000) throw new Fail("Requête trop grande", 413);
     const raw = await req.text();
     if (raw.length > 4000) throw new Fail("Requête trop grande", 413);
     try { body = JSON.parse(raw || "{}"); } catch { throw new Fail("Format invalide"); }
@@ -104,34 +129,39 @@ async function api(req, env, path) {
   }
   if (path === "gate" && method === "POST") {
     await limit("gate" + ip, 20, 600);
-    const form = new FormData();
-    form.set("secret", env.TURNSTILE_SECRET); form.set("response", String(body.token));
-    const res = await (await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form })).json();
-    if (!res.success) throw new Fail("Vérification échouée", 403);
+    await captcha(body.token, env, clientIp, req.headers.get("host"));
     const exp = now() + GATE_TTL;
     return json({ ok: 1 }, 200, cookie("g", `${exp}.${await hmac("gate" + exp + ip, env.APP_SECRET)}`, GATE_TTL));
   }
   if (!human) throw new Fail("Vérification CAPTCHA requise. Recharge la page.", 403);
   await limit("api" + ip, 120, 60);
 
-  /* inscription / connexion */
+  /* inscription / connexion : un CAPTCHA neuf à chaque fois, en plus de celui de l'entrée sur le site */
   if ((path === "register" || path === "login") && method === "POST") {
     await limit("auth" + ip, 10, 900);
+    await captcha(body.captcha, env, clientIp, req.headers.get("host"));
     const pseudo = str(body.pseudo, 3, 20).toLowerCase(), password = str(body.password, 10, 128);
     if (!/^[a-z0-9_]+$/.test(pseudo)) throw new Fail("Pseudo : lettres, chiffres et _ uniquement.");
     let u = await query("SELECT * FROM users WHERE pseudo=$1", pseudo).one();
     if (path === "register") {
+      await limit("reg" + ip, 5, 3600);
       if (body.age !== true) throw new Fail("Tu dois avoir 15 ans ou plus.");
-      if (u || await query("SELECT 1 FROM old_pseudos WHERE pseudo=$1", pseudo).one()) throw new Fail("Ce pseudo est déjà pris.");
+      if (RESERVED.has(pseudo)) throw new Fail("Ce pseudo est réservé.");
+      if (password.toLowerCase() === pseudo) throw new Fail("Le mot de passe ne doit pas être ton pseudo.");
+      if (u) throw new Fail("Ce pseudo est déjà pris.");
       const salt = rand();
-      u = await query("INSERT INTO users(pseudo,hash,salt,created) VALUES($1,$2,$3,$4) RETURNING *", pseudo, await pbkdf(password, salt), salt, now()).one();
+      try { u = await query("INSERT INTO users(pseudo,hash,salt,created) VALUES($1,$2,$3,$4) RETURNING *", pseudo, await pbkdf(password, salt), salt, now()).one(); }
+      catch (e) { if (e.code === "23505") throw new Fail("Ce pseudo est déjà pris."); throw e; }   // deux inscriptions en même temps
     } else {
       await limit("login" + pseudo + ip, 5, 900);
-      const h = await pbkdf(password, u?.salt || "x");
-      if (!u || h !== u.hash) throw new Fail("Pseudo ou mot de passe incorrect.", 401);
+      await limit("loginu" + pseudo, 30, 900);                       // freine aussi une attaque venue de plusieurs adresses
+      if (!u || !same(await pbkdf(password, u?.salt || "x"), u.hash)) throw new Fail("Pseudo ou mot de passe incorrect.", 401);
     }
     const token = rand();
-    await query("INSERT INTO sessions VALUES($1,$2,$3)", await sha(token), u.id, now() + SESSION_TTL).run();
+    await batch([
+      query("DELETE FROM sessions WHERE uid=$1 AND (exp<$2 OR token NOT IN (SELECT token FROM sessions WHERE uid=$1 AND exp>=$2 ORDER BY exp DESC LIMIT 9))", u.id, now()),
+      query("INSERT INTO sessions VALUES($1,$2,$3)", await sha(token), u.id, now() + SESSION_TTL),
+    ]);
     return json({ ok: 1 }, 200, cookie("s", token, SESSION_TTL));
   }
 
@@ -144,6 +174,7 @@ async function api(req, env, path) {
     if (method !== "POST") throw new Fail("Introuvable", 404);
 
     await limit("drop" + ip + target.id, 5, 300);
+    await limit("dropall" + ip, 30, 3600);
     const text = str(body.text, 1, 300), low = text.toLowerCase();
     if (body.website || !(body.t >= 1500)) return json({ ok: 1 });   // robot : on fait semblant que ça a marché
     if (!target.open) throw new Fail("Cette boîte est fermée.", 403);
@@ -152,7 +183,7 @@ async function api(req, env, path) {
     // un expéditeur bloqué reçoit la même réponse de succès : il ne sait pas qu'il est bloqué
     if (!await query("SELECT 1 FROM blocks WHERE uid=$1 AND sender=$2", target.id, ip).one())
       await batch([
-        query("INSERT INTO msgs(uid,text,sender,at) VALUES($1,$2,$3,$4)", target.id, await seal(text, "msg:" + target.id), ip, now()),
+        query("INSERT INTO msgs(uid,text,sender,at) VALUES($1,$2,$3,$4)", target.id, text, ip, now()),
         query("UPDATE users SET received=COALESCE(received,0)+1 WHERE id=$1", target.id),
         query("INSERT INTO rcv VALUES($1,$2,$3)", target.id, ip, now()),
       ]);
@@ -165,7 +196,7 @@ async function api(req, env, path) {
 
   if (path === "logout" && method === "POST") { await query("DELETE FROM sessions WHERE token=$1", await sha(jar.s)).run(); return logout(); }
 
-  if (path === "inbox") return json(await openRows(await query("SELECT id,text,at,fav,arch,seen FROM msgs WHERE uid=$1 ORDER BY id DESC LIMIT 200", user.id).all(), () => "msg:" + user.id));
+  if (path === "inbox") return json(await query("SELECT id,text,at,fav,arch,seen FROM msgs WHERE uid=$1 ORDER BY id DESC LIMIT 200", user.id).all());
 
   if (kind === "msg") {
     const msg = await query("SELECT * FROM msgs WHERE id=$1 AND uid=$2", Math.min(parseInt(arg, 10) || 0, 2147483647), user.id).one();
@@ -173,7 +204,7 @@ async function api(req, env, path) {
     if (method === "DELETE") await query("DELETE FROM msgs WHERE id=$1", msg.id).run();
     else if (method === "POST" && action === "report") {
       await batch([
-        query("INSERT INTO reports(uid,text,sender,at) VALUES($1,$2,$3,$4)", user.id, await seal(await open(msg.text, "msg:" + user.id), "rep:" + user.id), msg.sender, now()),
+        query("INSERT INTO reports(uid,text,sender,at) VALUES($1,$2,$3,$4)", user.id, msg.text, msg.sender, now()),
         query("INSERT INTO blocks VALUES($1,$2) ON CONFLICT DO NOTHING", user.id, msg.sender),
         query("DELETE FROM msgs WHERE id=$1", msg.id),
       ]);
@@ -212,10 +243,12 @@ async function api(req, env, path) {
   }
   if (path === "password" && method === "POST") {
     await limit("pw" + user.id, 5, 900);
-    if (await pbkdf(str(body.old, 10, 128), user.salt) !== user.hash) throw new Fail("Ancien mot de passe incorrect.");
+    if (!same(await pbkdf(str(body.old, 10, 128), user.salt), user.hash)) throw new Fail("Ancien mot de passe incorrect.");
+    const next = str(body.password, 10, 128);
+    if (next.toLowerCase() === user.pseudo) throw new Fail("Le mot de passe ne doit pas être ton pseudo.");
     const salt = rand();
     await batch([
-      query("UPDATE users SET hash=$1, salt=$2 WHERE id=$3", await pbkdf(str(body.password, 10, 128), salt), salt, user.id),
+      query("UPDATE users SET hash=$1, salt=$2 WHERE id=$3", await pbkdf(next, salt), salt, user.id),
       query("DELETE FROM sessions WHERE uid=$1", user.id),
     ]);
     return logout();
@@ -235,11 +268,11 @@ async function api(req, env, path) {
   }
 
   /* données du compte */
-  if (path === "export") return json({ pseudo: user.pseudo, styles: await stylesOf(user.id), messages: await openRows(await query("SELECT text,at FROM msgs WHERE uid=$1 ORDER BY id", user.id).all(), () => "msg:" + user.id) });
+  if (path === "export") return json({ pseudo: user.pseudo, styles: await stylesOf(user.id), messages: await query("SELECT text,at FROM msgs WHERE uid=$1 ORDER BY id", user.id).all() });
   if (path === "account" && method === "DELETE") {
     await limit("del" + user.id, 5, 900);
-    if (await pbkdf(str(body.password, 10, 128), user.salt) !== user.hash) throw new Fail("Mot de passe incorrect.");
-    await batch([...["msgs", "blocks", "reports", "sessions", "styles", "rcv", "old_pseudos"].map(t => query(`DELETE FROM ${t} WHERE uid=$1`, user.id)), query("DELETE FROM users WHERE id=$1", user.id)]);
+    if (!same(await pbkdf(str(body.password, 10, 128), user.salt), user.hash)) throw new Fail("Mot de passe incorrect.");
+    await query("DELETE FROM users WHERE id=$1", user.id).run();            // messages, sessions, styles… partent avec lui (ON DELETE CASCADE)
     return logout();
   }
   throw new Fail("Introuvable", 404);
@@ -249,24 +282,25 @@ async function api(req, env, path) {
 async function handle(req) {
   const env = process.env, path = new URL(req.url, "http://x").searchParams.get("p") || "";
   try {
-    const missing = ["APP_SECRET", "DATABASE_URL", "TURNSTILE_SECRET", "MSG_KEY"].filter(k => !env[k]);
+    const missing = ["APP_SECRET", "DATABASE_URL", "TURNSTILE_SECRET"].filter(k => !env[k]);
     if (missing.length) throw new Fail("Configuration manquante sur Vercel : " + missing.join(", "), 500);
     sql ||= neon(env.DATABASE_URL);
 
     if (path === "cron") {
-      if (!env.CRON_SECRET || req.headers.get("authorization") !== "Bearer " + env.CRON_SECRET) return json({ error: "Refusé" }, 401);
+      if (!env.CRON_SECRET || !same(req.headers.get("authorization") || "", "Bearer " + env.CRON_SECRET)) return json({ error: "Refusé" }, 401);
       const t = now();
       await batch([
         query("DELETE FROM sessions WHERE exp<$1", t),
         query("DELETE FROM rate WHERE reset<$1", t),
         query("DELETE FROM msgs WHERE at<$1", t - 365 * DAY),
+        query("DELETE FROM reports WHERE at<$1", t - 180 * DAY),
       ]);
       return json({ ok: 1 });
     }
     return await api(req, env, path);
   } catch (e) {
     if (!e.status) console.error(e);
-    return json({ error: e.status || e.expose ? e.message : "Erreur serveur" }, e.status || 500);
+    return json({ error: e.status ? e.message : "Erreur serveur" }, e.status || 500);
   }
 }
 export const GET = handle, POST = handle, DELETE = handle;

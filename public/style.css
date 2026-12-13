@@ -306,3 +306,5 @@ input[type=color]{width:48px;height:48px;border:0;border-radius:50%;padding:0;ba
 @keyframes float-r{0%,100%{transform:rotate(3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-6px)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 @media(max-width:360px){.tally-n{font-size:54px}.greet{font-size:30px}.ni{width:50px;height:50px}}
+/* CAPTCHA dans les formulaires */
+.cf{display:flex;justify-content:center;align-items:center;min-height:65px}
