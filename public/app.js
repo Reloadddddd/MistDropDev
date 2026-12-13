@@ -13,6 +13,9 @@ function applyTheme() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#f3f3f7" : "#0c0c0f");
 }
 themeMQ.addEventListener?.("change", applyTheme); applyTheme();
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const inApp = !!native || standalone || /MistDropApp/i.test(navigator.userAgent);   // app Android ou PWA : jamais de « Télécharger »
+if (inApp) document.documentElement.classList.add("native");
 let installEvt;                                // invite d'installation du navigateur (PWA)
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; });
 
@@ -46,7 +49,18 @@ const ICONS = {
   send: '<path d="M4 12l16-8-6 16-3-7z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/>',
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
-  shield: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>'
+  shield: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  tag: '<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+  chat: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>',
+  more: '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
+  messenger: '<path d="M12 3a9 9 0 0 0-9 9c0 2.5 1 4.7 2.7 6.2V21l2.7-1.5A9 9 0 1 0 12 3z"/><path d="M8 13l3-3.2 2 2L16 9"/>',
+  facebook: '<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8.5a.5.5 0 0 1 .5-.5z"/>',
+  text: '<path d="M5 6h14M5 12h14M5 18h9"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
 };
 
 /* ───────── questions du moment (le truc unique de MistDrop) ───────── */
@@ -81,6 +95,71 @@ const store = {
   get: k => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* stockage bloqué */ } },
 };
+
+/* ───────── reprise de session : tout est gardé en local, on repart d'où on s'était arrêté ───────── */
+try { Object.assign(ob, JSON.parse(store.get("ob") || "{}")); } catch { /* brouillon illisible */ }
+const RESUME = /^\/(jouer|boite|reglages)(\/|$)/;
+let restoreY = null, launched = false;
+const saveState = () => {
+  try { if (cfg?.user && RESUME.test(location.pathname)) store.set("st", JSON.stringify({ p: location.pathname, y: Math.round(scrollY), t: tab, r: range, at: Date.now() })); } catch { /* stockage bloqué */ }
+};
+window.mdSave = saveState;
+addEventListener("pagehide", saveState);
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveState(); });
+let scrollT; addEventListener("scroll", () => { clearTimeout(scrollT); scrollT = setTimeout(saveState, 400); }, { passive: true });
+
+/* ───────── mises à jour de l'app ───────── */
+let upd = null;
+const plural = (n, a, b) => n + " " + (n > 1 ? b : a);
+async function checkUpdate() {
+  try {
+    const r = await fetch("/version.json?_=" + Date.now(), { cache: "no-store" }); if (!r.ok) return;
+    const d = await r.json(), rel = Array.isArray(d.releases) ? d.releases : [], cur = store.get("ver");
+    if (!d.v) return;
+    if (!cur) { store.set("ver", d.v); return; }                       // première ouverture : on note la version
+    if (cur === d.v) { upd = null; $("#upd")?.remove(); if (sheetEl?.id === "sheet-upd") closeSheet(); return; }
+    const i = rel.findIndex(x => x.v === cur), fresh = i === -1 ? rel.slice(0, 1) : rel.slice(0, i);
+    const notes = fresh.flatMap(x => x.notes || []), same = upd?.v === d.v;
+    upd = { v: d.v, n: notes.length || 1, notes, force: !!d.force, dismissed: same && upd.dismissed };
+    showUpdate();
+  } catch { /* hors ligne */ }
+}
+function showUpdate() {
+  $("#upd")?.remove();
+  if (!upd || (upd.dismissed && !upd.force)) return;
+  const b = h("div", { id: "upd", className: "upd", role: "status" },
+    h("button", { type: "button", className: "upd-main", onclick: () => openUpdate() },
+      h("span", { className: "si" }, ico(ICONS.refresh)),
+      h("span", { className: "upd-t" }, h("b", {}, "Mise à jour disponible"), h("span", { className: "sub" }, plural(upd.n, "nouveauté", "nouveautés") + " · touche pour voir"))),
+    btn("Mettre à jour", applyUpdate, "pillbtn pri"),
+    upd.force ? null : h("button", { type: "button", className: "dlb-x", ariaLabel: "Plus tard", onclick: () => { upd.dismissed = true; b.remove(); } }, "×"));
+  document.body.append(b);
+  if (upd.force) openUpdate();
+}
+function openUpdate() {
+  if (!upd) return;
+  sheet("upd", "Mise à jour", [
+    h("div", { className: "updhero" }, h("span", { className: "updico" }, ico(ICONS.refresh)), h("b", {}, plural(upd.n, "nouveauté", "nouveautés")),
+      h("p", { className: "muted" }, "L’app se relance et tu reprends exactement là où tu en étais.")),
+    upd.notes.length ? lst(...upd.notes.map(t => info(ICONS.star, t))) : null,
+    pbtn("Mettre à jour et relancer", applyUpdate, "pri", ICONS.refresh),
+    upd.force ? null : pbtn("Plus tard", () => { upd.dismissed = true; $("#upd")?.remove(); closeSheet(); }, "soft")
+  ], { closable: !upd.force });
+}
+async function applyUpdate() {
+  saveState();                                                         // on garde la page, le défilement et les brouillons
+  toast("Mise à jour…");
+  try { for (const k of await caches.keys()) await caches.delete(k); } catch { /* pas de cache */ }
+  try { await Promise.all(["/app.js", "/style.css", "/boot.js", "/index.html"].map(u => fetch(u, { cache: "reload" }).catch(() => { }))); } catch { /* hors ligne */ }
+  try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch { /* sans service worker */ }
+  if (upd) store.set("ver", upd.v);
+  try { if (typeof native?.restart === "function") { native.restart(); return; } } catch { /* ancien pont */ }
+  try { native?.clearCache?.(); } catch { /* ancien pont */ }
+  location.replace(RESUME.test(location.pathname) ? "/" : location.href);   // relance : l'état sauvegardé est restauré
+}
+checkUpdate();
+setInterval(() => { if (!document.hidden) checkUpdate(); }, 300000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
 const qText = () => cfg?.user?.prompt || PROMPTS[0], qSuffix = () => "", qPrompt = fallback => fallback;
 const LEVELS = [[0, "Brume"], [1, "Petit fantôme"], [5, "Esprit"], [15, "Spectre"], [40, "Fantôme d’élite"], [100, "Légende"], [200, "Mythe"]];
 function touchStreak() {
@@ -188,36 +267,103 @@ function countUp(el, to) {
 /* ───────── carte de story ───────── */
 const logoReady = new Promise(r => { const i = Object.assign(new Image(), { src: "/logo.png", onload: () => r(i), onerror: () => r(null) }); });
 
-/* Carte : { head, body, color, url } → PNG 1080×1920 prêt pour une story */
-async function storyBlob({ head, body, color, url }) {
-  const [logo] = await Promise.all([logoReady, document.fonts.load('700 80px Inter'), document.fonts.load('500 40px Inter')]);
-  const c = h("canvas", { width: 1080, height: 1920 }), x = c.getContext("2d");
-  const SERIF = 'Inter, system-ui, sans-serif', SANS = 'Inter, system-ui, sans-serif';
-  const X = 80, Y = 520, W = 920, H = 760, BAND = 210;
+/* options de partage, gardées en local */
+const enc = encodeURIComponent;
+const SHARE_DEF = { fmt: "story", sty: "night", link: "1", mlink: "1", mode: "img" };
+const shareOpt = k => store.get("s_" + k) ?? SHARE_DEF[k];
+const setOpt = (k, v) => store.set("s_" + k, v);
+const MESSAGES = ["Écris-moi anonymement 👻", "Dis-moi ce que tu penses vraiment 👀", "Pose-moi une question, je ne saurai pas qui c’est", "Un secret ? Une confession ? Je t’écoute 🤫"];
+const shareMsg = () => store.get("s_msg") || MESSAGES[0];
+const msgText = (withLink = true, m = shareMsg()) => m + (withLink ? "\n" + myUrl() : "");
+const IMG_FORMATS = { story: { name: "Story 9:16", w: 1080, h: 1920 }, square: { name: "Carré 1:1", w: 1080, h: 1080 } };
+const IMG_THEMES = {
+  night: { name: "Sombre", bg: ["#0d0c12"], pill: "#1c1a25", ink: "#f1eff7", foot: "#8b8898" },
+  light: { name: "Clair", bg: ["#f3f3f7"], pill: "#ffffff", ink: "#15151b", foot: "#6c6a78" },
+  aurora: { name: "Aurore", bg: ["#2a1752", "#7c3aed", "#ff7a3d"], pill: "rgba(255,255,255,.2)", ink: "#ffffff", foot: "rgba(255,255,255,.85)" },
+  net: { name: "Couleur", bg: null, pill: "rgba(0,0,0,.3)", ink: "#ffffff", foot: "rgba(255,255,255,.9)" },
+};
 
-  x.fillStyle = "#0d0c12"; x.fillRect(0, 0, 1080, 1920);
-  x.fillStyle = "#fbfaff"; x.beginPath(); x.roundRect(X, Y, W, H, 56); x.fill();
-  x.save(); x.beginPath(); x.roundRect(X, Y, W, BAND, [56, 56, 0, 0]); x.clip(); x.fillStyle = color; x.fillRect(X, Y, W, BAND); x.restore();
+/* autres canaux : message + lien */
+const MSG_WEB = {
+  whatsapp: t => "https://wa.me/?text=" + enc(t),
+  telegram: (t, u) => "https://t.me/share/url?url=" + enc(u) + "&text=" + enc(t.replace(u, "").trim()),
+  x: (t, u) => "https://x.com/intent/post?text=" + enc(t.replace(u, "").trim()) + "&url=" + enc(u),
+  messenger: (t, u) => "fb-messenger://share?link=" + enc(u),
+  facebook: (t, u) => "https://www.facebook.com/sharer/sharer.php?u=" + enc(u),
+  sms: t => "sms:?&body=" + enc(t),
+  mail: t => "mailto:?subject=" + enc("MistDrop") + "&body=" + enc(t),
+};
+const EXTRA = {
+  messenger: { name: "Messenger", pkg: "com.facebook.orca", icon: ICONS.messenger },
+  sms: { name: "SMS", pkg: "", icon: ICONS.chat },
+  mail: { name: "E-mail", pkg: "", icon: ICONS.mail },
+  facebook: { name: "Facebook", pkg: "com.facebook.katana", icon: ICONS.facebook },
+};
+const chan = k => NET[k] || EXTRA[k];
+const HINT = {
+  snapchat: "Lien copié. Dans ton snap : touche le trombone, puis colle le lien.",
+  instagram: "Lien copié. Dans ta story : sticker « Lien », puis colle-le.",
+  tiktok: "Lien copié. Colle-le dans ta bio TikTok.",
+};
+
+function paintBg(x, W, H, T, color) {
+  if (T.bg && T.bg.length === 1) { x.fillStyle = T.bg[0]; x.fillRect(0, 0, W, H); return; }
+  if (T.bg) {
+    const g = x.createLinearGradient(0, 0, W * .6, H); T.bg.forEach((c, i) => g.addColorStop(i / (T.bg.length - 1), c));
+    x.fillStyle = g; x.fillRect(0, 0, W, H); return;
+  }
+  x.fillStyle = color; x.fillRect(0, 0, W, H);
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.6)");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+}
+
+/* Carte : { head, body, color, url, fmt, sty, link } → PNG (story 1080×1920 ou carré 1080×1080) */
+async function storyBlob({ head, body, color, url, fmt = shareOpt("fmt"), sty = shareOpt("sty"), link = shareOpt("link") === "1" }) {
+  const [logo] = await Promise.all([logoReady, document.fonts.load('700 80px Inter'), document.fonts.load('500 40px Inter')]);
+  const F = IMG_FORMATS[fmt] || IMG_FORMATS.story, T = IMG_THEMES[sty] || IMG_THEMES.night, sq = F === IMG_FORMATS.square, W = F.w, HH = F.h;
+  const L = sq ? { x: 110, y: 100, w: 860, h: 600, band: 160, pill: 770, logo: 930, name: 1038, k: .85, ls: 72 }
+    : { x: 80, y: 520, w: 920, h: 760, band: 210, pill: 1400, logo: 1640, name: 1820, k: 1, ls: 120 };
+  const SANS = 'Inter, system-ui, sans-serif';
+  const c = h("canvas", { width: W, height: HH }), x = c.getContext("2d");
+  paintBg(x, W, HH, T, color);
+
+  x.save(); x.shadowColor = "rgba(0,0,0,.28)"; x.shadowBlur = 70; x.shadowOffsetY = 24;
+  x.fillStyle = "#fbfaff"; x.beginPath(); x.roundRect(L.x, L.y, L.w, L.h, 56); x.fill(); x.restore();
+  x.save(); x.beginPath(); x.roundRect(L.x, L.y, L.w, L.h, 56); x.clip(); x.fillStyle = color; x.fillRect(L.x, L.y, L.w, L.band); x.restore();
 
   x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#1a1626";
-  x.font = "500 44px " + SANS; x.fillText(head, 540, Y + BAND / 2, 800);
+  x.font = "500 " + Math.round(44 * L.k) + "px " + SANS; x.fillText(head, W / 2, L.y + L.band / 2, L.w - 120);
 
-  const size = body.length > 90 ? 52 : body.length > 45 ? 64 : 80;
-  x.font = `700 ${size}px ${SERIF}`;
+  const size = Math.round((body.length > 90 ? 52 : body.length > 45 ? 64 : 80) * L.k);
+  x.font = `700 ${size}px ${SANS}`;
   const lines = []; let line = "";
   for (const w of body.split(/\s+/)) {
     const n = line ? line + " " + w : w;
-    if (x.measureText(n).width > 780 && line) { lines.push(line); line = w; } else line = n;
+    if (x.measureText(n).width > L.w - 140 && line) { lines.push(line); line = w; } else line = n;
   }
   lines.push(line);
-  const shown = lines.slice(0, 6), lh = size * 1.12, mid = Y + BAND + (H - BAND) / 2;
-  shown.forEach((l, i) => x.fillText(l, 540, mid + (i - (shown.length - 1) / 2) * lh, 800));
+  const shown = lines.slice(0, 6), lh = size * 1.12, mid = L.y + L.band + (L.h - L.band) / 2;
+  if (lines.length > 6) shown[5] += "…";
+  shown.forEach((l, i) => x.fillText(l, W / 2, mid + (i - (shown.length - 1) / 2) * lh, L.w - 120));
 
-  x.fillStyle = "#1c1a25"; x.beginPath(); x.roundRect(540 - 400, 1400, 800, 112, 56); x.fill();
-  x.fillStyle = "#f1eff7"; x.font = "500 40px " + SANS; x.fillText(url, 540, 1457, 740);
+  if (link) {
+    x.fillStyle = T.pill; x.beginPath(); x.roundRect((W - 800) / 2, L.pill, 800, 112, 56); x.fill();
+    if (sty === "light") { x.strokeStyle = "rgba(0,0,0,.1)"; x.lineWidth = 2; x.stroke(); }
+    x.fillStyle = T.ink; x.font = "500 40px " + SANS; x.fillText(url, W / 2, L.pill + 57, 740);
+  }
+  if (logo) { x.save(); x.beginPath(); x.roundRect((W - L.ls) / 2, L.logo, L.ls, L.ls, L.ls * .27); x.clip(); x.drawImage(logo, (W - L.ls) / 2, L.logo, L.ls, L.ls); x.restore(); }
+  x.fillStyle = T.foot; x.font = "500 " + (sq ? 34 : 38) + "px " + SANS; x.fillText("MistDrop", W / 2, L.name);
+  return new Promise(r => c.toBlob(r, "image/png"));
+}
 
-  if (logo) { x.save(); x.beginPath(); x.roundRect(480, 1640, 120, 120, 32); x.clip(); x.drawImage(logo, 480, 1640, 120, 120); x.restore(); }
-  x.fillStyle = "#8b8898"; x.font = "500 38px " + SANS; x.fillText("MistDrop", 540, 1820);
+/* petit autocollant : juste le lien, à ajouter en sticker photo */
+async function linkStickerBlob(url) {
+  const [logo] = await Promise.all([logoReady, document.fonts.load('600 48px Inter')]);
+  const c = h("canvas", { width: 960, height: 220 }), x = c.getContext("2d");
+  x.save(); x.shadowColor = "rgba(0,0,0,.25)"; x.shadowBlur = 24; x.shadowOffsetY = 8;
+  x.fillStyle = "#ffffff"; x.beginPath(); x.roundRect(30, 20, 900, 160, 80); x.fill(); x.restore();
+  if (logo) { x.save(); x.beginPath(); x.roundRect(62, 52, 96, 96, 28); x.clip(); x.drawImage(logo, 62, 52, 96, 96); x.restore(); }
+  x.fillStyle = "#15151b"; x.textAlign = "left"; x.textBaseline = "middle"; x.font = "600 48px Inter, system-ui, sans-serif"; x.fillText(url, 186, 102, 720);
   return new Promise(r => c.toBlob(r, "image/png"));
 }
 const toB64 = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(",")[1]); f.readAsDataURL(blob); });
@@ -227,27 +373,152 @@ const download = (blob, name = "mistdrop-story.png") => {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 const ownCard = net => ({ head: HEAD, body: qText(), color: NET[net].color });
+const markGoal = card => {
+  if (card?.head === HEAD && store.get("sh") !== new Date().toDateString()) { store.set("sh", new Date().toDateString()); return true; }
+  return false;
+};
 
-/* Génère l'image, ouvre le partage natif (Instagram, Snapchat, WhatsApp, X… en story),
-   sinon enregistre l'image, copie le lien et ouvre l'appli du réseau choisi. */
-async function shareStory(net, card) {
-  const n = NET[net], url = myUrl() + qSuffix();
-  navigator.clipboard?.writeText(url).catch(() => { });
+/* Image + lien : partage natif (le lien part dans le texte et dans le presse-papiers), sinon enregistre l'image et ouvre le réseau */
+async function sendImage(net, card, o = {}) {
+  const url = myUrl(), text = o.text ?? msgText(true, card.msg);
   const blob = await storyBlob({ ...card, url: url.replace(/^https?:\/\//, "") });
-  if (card.head === HEAD && store.get("sh") !== new Date().toDateString()) { store.set("sh", new Date().toDateString()); toast("✅ Objectif du jour validé !"); }
-  if (native) return void native.shareImage(await toB64(blob), n.pkg || "");   // app Android : ouvre directement le réseau choisi avec l'image
+  navigator.clipboard?.writeText(url).catch(() => { });
+  const tip = (markGoal(card) ? "✅ Objectif du jour validé ! " : "") + (HINT[net] || "Lien copié");
+  if (native) {
+    const b64 = await toB64(blob), pkg = o.any ? "" : (chan(net)?.pkg || "");
+    toast(tip);
+    try { native.shareImage(b64, pkg, text); } catch { native.shareImage(b64, pkg); }   // l'ancien pont n'a pas le texte
+    return;
+  }
   const file = new File([blob], "mistdrop-story.png", { type: "image/png" });
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); return; }
+    try { await navigator.share({ files: [file], text, title: "MistDrop" }); toast(tip); return; }
     catch (e) { if (e.name === "AbortError") return; }
   }
   download(blob);
   let pasted = false;
   try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); pasted = true; } catch { /* non supporté */ }
+  const n = NET[net] || NET.instagram;
   toast(pasted ? `Image copiée et enregistrée. Colle-la dans ta story ${n.name}.` : `Image enregistrée, lien copié. Ajoute-la à ta story ${n.name}.`);
+  if (o.any) return;
   if (touch && n.app) setTimeout(() => { location.href = n.app; }, 1000);
   else if (n.web) setTimeout(() => open(n.web(url), "_blank", "noopener"), 1000);
 }
+
+/* Message + lien, sans image */
+async function sendMessage(k, o = {}) {
+  const url = myUrl(), text = o.text ?? msgText(true), c = chan(k);
+  const pre = markGoal(o.card) ? "✅ Objectif du jour validé ! " : "";
+  if (native) {
+    toast(pre + "Lien inclus dans le message");
+    try { if (k !== "more" && typeof native.shareTextTo === "function") return void native.shareTextTo(text, c?.pkg || ""); } catch { /* ancien pont */ }
+    return void native.shareText("MistDrop", text);
+  }
+  if (k === "more") {
+    if (navigator.share) { try { await navigator.share({ text }); } catch (e) { if (e.name !== "AbortError") throw e; } return; }
+    await navigator.clipboard.writeText(text); return void toast(pre + "Message copié");
+  }
+  const web = MSG_WEB[k];
+  if (web) {
+    navigator.clipboard?.writeText(url).catch(() => { });
+    const u = web(text, url);
+    if (/^https?:/.test(u)) open(u, "_blank", "noopener"); else location.href = u;
+    return;
+  }
+  await navigator.clipboard.writeText(text);
+  toast(pre + `Message copié. Colle-le dans ${c.name}.`);
+  if (touch && c.app) setTimeout(() => { location.href = c.app; }, 1000);
+}
+
+/* ───────── fenêtre (feuille du bas) ───────── */
+let sheetEl = null, sheetGuard = false;
+function closeSheet(viaPop) {
+  if (!sheetEl) return false;
+  sheetEl.remove(); sheetEl = null; document.body.classList.remove("lock");
+  if (!viaPop && history.state?.sheet) { sheetGuard = true; history.back(); }
+  return true;
+}
+function sheet(id, title, kids, { closable = true } = {}) {
+  const fresh = !sheetEl; sheetEl?.remove();
+  const back = h("div", { id: "sheet-" + id, className: "sheet-back", onclick: e => { if (e.target === back && closable) closeSheet(); } },
+    h("div", { className: "sheet", role: "dialog", ariaModal: "true", ariaLabel: title },
+      h("div", { className: "sh-head" }, h("b", {}, title), closable ? h("button", { type: "button", className: "ib", ariaLabel: "Fermer", onclick: () => closeSheet() }, ico(ICONS.x)) : null),
+      h("div", { className: "sh-body" }, ...kids.flat().filter(Boolean))));
+  back._closable = closable; sheetEl = back;
+  document.body.append(back); document.body.classList.add("lock");
+  if (fresh) history.pushState({ sheet: 1 }, "", location.href);
+  return back.querySelector(".sh-body");
+}
+window.mdBack = () => sheetEl ? (sheetEl._closable !== false && closeSheet(), true) : false;
+addEventListener("keydown", e => { if (e.key === "Escape" && sheetEl && sheetEl._closable !== false) closeSheet(); });
+
+const toggleRow = (icon, label, sub, on, fn) => {
+  const i = h("input", { type: "checkbox", checked: on }); i.onchange = act(() => fn(i.checked));
+  return h("label", { className: "srow switch" }, SI(icon), h("span", { className: "sl" }, label, sub && h("small", {}, sub)), i, h("i", { className: "trk" }));
+};
+const srowBtn = (icon, label, sub, fn) => h("button", { type: "button", className: "srow", onclick: act(fn) }, SI(icon), h("span", { className: "sl" }, label, sub && h("small", {}, sub)));
+
+/* Fenêtre « Partager » : image ou message, format, style, lien, réseaux */
+function openShare(net0, card) {
+  let net = net0, mode = shareOpt("mode"), msg = card.msg || shareMsg(), tk = 0, objUrl = "";
+  const img = h("img", { className: "sh-prev", alt: "Aperçu de l’image" });
+  const urlTxt = () => myUrl().replace(/^https?:\/\//, "");
+  const build = () => storyBlob({ ...card, url: urlTxt() });
+  const refresh = async () => {
+    const k = ++tk, b = await build(); if (k !== tk || !sheetEl) return;
+    const old = objUrl; objUrl = URL.createObjectURL(b); img.src = objUrl; if (old) setTimeout(() => URL.revokeObjectURL(old), 2000);
+  };
+  const caption = () => msgText(shareOpt("mlink") === "1", msg), full = () => msgText(true, msg);
+  const area = h("textarea", { maxLength: 140, ariaLabel: "Message", placeholder: "Ton message…", value: msg }), prev = h("div", { className: "msgprev" });
+  const drawPrev = () => prev.replaceChildren(h("span", {}, msg || "…"), mode === "img" && shareOpt("mlink") !== "1" ? null : h("b", {}, urlTxt()));
+  const saveMsg = () => store.set("s_msg", msg.trim() === MESSAGES[0] ? "" : msg.trim());
+  area.oninput = () => { msg = area.value; saveMsg(); drawPrev(); };
+  const body = sheet("share", "Partager mon lien", []);
+
+  const draw = () => {
+    const lbl = t => h("span", { className: "lbl" }, t);
+    const tabs = h("div", { className: "tabs", role: "tablist" }, ...[["img", "Image"], ["msg", "Message"]].map(([k, l]) =>
+      h("button", { type: "button", role: "tab", ariaSelected: String(mode === k), className: mode === k ? "on" : "", onclick: () => { mode = k; setOpt("mode", k); draw(); } }, l)));
+    const chips = (obj, key) => h("div", { className: "chips wrap" }, ...Object.entries(obj).map(([k, v]) =>
+      h("button", { type: "button", className: "chip" + (shareOpt(key) === k ? " on" : ""), onclick: () => { setOpt(key, k); draw(); } }, v.name)));
+    const templates = h("div", { className: "chips wrap" }, ...MESSAGES.map(t =>
+      h("button", { type: "button", className: "chip" + (msg === t ? " on" : ""), onclick: () => { msg = t; area.value = t; saveMsg(); draw(); } }, t)));
+    const keys = mode === "img" ? Object.keys(NET) : ["snapchat", "instagram", "whatsapp", "telegram", "x", "tiktok", "messenger", "sms", "mail", "facebook"];
+    const cell = (k, name, icon, fn) => h("button", { type: "button", className: "action", onclick: act(fn) }, h("span", { className: "action-i b-" + k }, ico(icon)), h("span", {}, name));
+    const go1 = k => { if (NET[k]) { store.set("pf", k); net = k; } return mode === "img" ? sendImage(k, card, { text: caption() }) : sendMessage(k, { text: full(), card }); };
+    const grid = h("div", { className: "actions" }, ...keys.map(k => cell(k, chan(k).name, chan(k).icon, () => go1(k))),
+      cell("more", "Plus…", ICONS.more, () => mode === "img" ? sendImage(net, card, { text: caption(), any: true }) : sendMessage("more", { text: full(), card })));
+    const n = NET[net] || NET.instagram, img_ = mode === "img";
+    const primary = pbtn((img_ ? "Partager sur " : "Envoyer sur ") + n.name, () => go1(net in NET ? net : "instagram"), "pri", n.icon);
+    const guide = lst(h("details", { className: "faq" }, h("summary", {}, SI(ICONS.help), "Comment mettre le lien dans ma story ?"),
+      h("p", {}, "Instagram : ajoute l’image, touche le sticker « Lien » et colle le lien copié."),
+      h("p", {}, "Snapchat : touche le trombone, puis colle le lien copié."),
+      h("p", {}, "TikTok : pas de sticker lien, mets-le dans ta bio."),
+      h("p", {}, "WhatsApp, Telegram, X, SMS : le lien part directement avec le message.")));
+    body.replaceChildren(...[
+      tabs,
+      img_ ? h("div", { className: "sh-prevbox" }, img) : null,
+      img_ ? h("div", { className: "blk" }, lbl("Format"), chips(IMG_FORMATS, "fmt")) : null,
+      img_ ? h("div", { className: "blk" }, lbl("Style"), chips(IMG_THEMES, "sty")) : null,
+      img_ ? lst(
+        toggleRow(ICONS.link, "Lien visible sur l’image", "Affiche ton lien sous la carte", shareOpt("link") === "1", v => { setOpt("link", v ? "1" : "0"); refresh(); }),
+        toggleRow(ICONS.text, "Lien dans le message", "Ajoute ton lien au texte envoyé avec l’image", shareOpt("mlink") === "1", v => { setOpt("mlink", v ? "1" : "0"); drawPrev(); })) : null,
+      h("div", { className: "blk" }, lbl(img_ ? "Message avec l’image" : "Ton message"), area, templates, prev),
+      primary,
+      h("div", { className: "blk" }, lbl(img_ ? "Ou choisis une app" : "Envoyer avec"), grid),
+      lst(
+        srowBtn(ICONS.copy, "Copier le lien", urlTxt(), () => copy(myUrl())),
+        srowBtn(ICONS.text, "Copier le message + lien", null, async () => { await navigator.clipboard.writeText(full()); toast("Message copié"); }),
+        img_ && srowBtn(ICONS.image, "Copier l’image", "Pour la coller dans une discussion", async () => { await navigator.clipboard.write([new ClipboardItem({ "image/png": build() })]); toast("Image copiée"); }),
+        img_ && srowBtn(ICONS.down, "Enregistrer l’image", null, async () => download(await build())),
+        srowBtn(ICONS.tag, "Enregistrer l’autocollant lien", "Petite image avec ton lien, à ajouter en sticker", async () => download(await linkStickerBlob(urlTxt()), "mistdrop-lien.png"))),
+      guide].filter(Boolean));
+    drawPrev(); if (img_) refresh();
+  };
+  draw();
+}
+/* partage rapide (réglages) : direct, sans la fenêtre */
+const shareStory = (net, card) => store.get("quick") === "1" ? sendImage(net, card) : void openShare(net, card);
 
 /* ───────── composants ───────── */
 const sticker = (head, body, color = COLORS[0]) => {
@@ -330,17 +601,17 @@ const dlCard = () => h("a", { href: "/telecharger", className: "card dlcard" },
   h("div", { className: "dl-t" }, h("b", {}, "Télécharge l’app Android"), h("p", {}, "Notifications, pastille sur l’icône et partage direct en story")),
   h("span", { className: "dl-go" }, "Télécharger"));
 let apkP; const apkOnce = () => apkP ||= apkInfo();
-async function dlBanner() {
-  $("#dlb")?.remove();
-  if (native || store.get("dlb") || !/android/i.test(navigator.userAgent) || location.pathname === "/telecharger" || matchMedia("(display-mode: standalone)").matches) return;
-  if (!await apkOnce()) return;                                           // pas d'APK publié : pas de bannière
-  if ($("#dlb")) return;
-  const b = h("div", { id: "dlb", className: "dlb" }, h("img", { src: "/logo.png", alt: "", width: 40, height: 40 }),
-    h("div", {}, h("b", {}, "MistDrop pour Android"), h("span", {}, "Notifications + partage direct en story")),
-    link("Télécharger", "/telecharger", "pillbtn pri"),
-    h("button", { type: "button", className: "dlb-x", ariaLabel: "Fermer", onclick: () => { store.set("dlb", "1"); b.remove(); } }, "×"));
-  document.body.append(b);
-}
+
+/* ───────── blocs de liste (même style que les réglages) ───────── */
+const SI = icon => h("span", { className: "si" }, ico(icon));
+const gt = t => h("h2", { className: "gt" }, t);
+const lst = (...rows) => h("div", { className: "sgroup" }, ...rows.flat().filter(Boolean));
+const blk = (title, ...kids) => h("section", { className: "blk" }, title && gt(title), ...kids.filter(Boolean));
+const sval = t => h("span", { className: "sv" }, String(t));
+const info = (icon, label, sub, right) => h("div", { className: "srow info" }, SI(icon), h("span", { className: "sl" }, label, sub && h("small", {}, sub)), right);
+const lrow = (icon, label, sub, href, right, on) => h("a", { href, className: "srow", onclick: on }, SI(icon), h("span", { className: "sl" }, label, sub && h("small", {}, sub)), right, ico(ICONS.right, "chev"));
+const prog = n => h("div", { className: "prog", ariaHidden: "true" }, ...[1, 2, 3, 4].map(i => h("i", { className: i <= n ? "on" : "" })));
+const head = (t, sub) => h("header", { className: "top" }, h("div", {}, h("h1", { className: "pgt" }, t), sub && h("p", { className: "cap" }, sub)));
 
 /* ───────── vues ───────── */
 const views = {
@@ -349,10 +620,11 @@ const views = {
     const text = h("div", { className: "sp-copy" },
       h("h1", { className: "word" }, "MistDrop"),
       h("p", { className: "tag" }, "Un lien à mettre en story, et tes amis t’écrivent sans se montrer."),
+      lst(info(ICONS.lock, "100 % anonyme", "L’expéditeur reste invisible pour toi"), info(ICONS.heart, "Gratuit, sans pub", "Aucun abonnement, aucun traceur"), info(ICONS.shield, "Modération intégrée", "Blocage et signalement en un geste")),
       h("div", { className: "bot" },
         h("button", { className: "white", onclick: () => go("/age") }, "Commencer"),
         link("J’ai déjà un compte", "/connexion", "ghost"),
-        !native && link("📲 Télécharger l’app Android", "/telecharger", "dlbtn"),
+        !inApp && link("📲 Télécharger l’app Android", "/telecharger", "dlbtn"),
         h("p", { className: "legal" }, "En continuant, tu acceptes nos ", link("conditions d’utilisation", "/confidentialite", "u"), " et notre ", link("politique de confidentialité", "/confidentialite", "u"), ".")));
     return screen("splash", art, text);
   },
@@ -364,7 +636,7 @@ const views = {
     next.onclick = () => { ob.ageOk = true; go("/plateforme"); };
     const wheels = h("div", { className: "wheels" }, wheel(MONTHS, ob.m, i => { ob.m = i; upd(); }, "wm"), wheel(years.map(String), years.indexOf(ob.y), i => { ob.y = years[i]; upd(); }, "wy"));
     upd();
-    return screen("dark", back(), h("h1", { className: "sh" }, "Quelle est ta date de naissance ?"), wheels, h("div", { className: "bot" }, note, next));
+    return screen("dark", back(), prog(1), h("h1", { className: "sh" }, "Quelle est ta date de naissance ?"), wheels, h("div", { className: "bot" }, note, next));
   },
 
   plat() {
@@ -373,7 +645,7 @@ const views = {
       h("button", { type: "button", className: "opt" + (ob.plat === k ? " on" : ""), onclick: () => { ob.plat = k; draw(); } }, ico(v.icon, "pi i-" + k), v.name, h("i", { className: "rdot" }))));
     draw();
     const next = h("button", { className: "white", onclick: () => { store.set("pf", ob.plat); go("/pseudo"); } }, "Continuer");
-    return screen("dark", back(), h("h1", { className: "sh" }, "Où vas-tu partager ton lien ?"), box, h("div", { className: "bot" }, next));
+    return screen("dark", back(), prog(2), h("h1", { className: "sh" }, "Où vas-tu partager ton lien ?"), box, h("div", { className: "bot" }, next));
   },
 
   pseudo() {
@@ -383,20 +655,21 @@ const views = {
     const f = h("form", { className: "fs", onsubmit: act(() => { if (!ok()) throw new Error("3 à 20 caractères : lettres, chiffres et _."); ob.pseudo = inp.value; return go("/motdepasse"); }) },
       lab, b, h("p", { className: "hint" }, "3 à 20 caractères : lettres, chiffres et _."));
     setTimeout(() => inp.focus(), 50);
-    return screen("dark", back(), h("h1", { className: "sh" }, "Choisis ton pseudo"), f);
+    return screen("dark", back(), prog(3), h("h1", { className: "sh" }, "Choisis ton pseudo"), f);
   },
 
   pw() {
-    const [lab, inp] = pillInput("password", "mot de passe", "password"), b = nextBtn("Créer mon compte");
-    inp.autocomplete = "new-password"; inp.oninput = () => { b.disabled = inp.value.length < 10; };
+    const [lab, inp] = pillInput("password", "mot de passe", "password"), b = nextBtn("Créer mon compte"), hint = h("p", { className: "hint" }, "10 caractères minimum.");
+    inp.autocomplete = "new-password";
+    inp.oninput = () => { const n = inp.value.length; b.disabled = n < 10; hint.textContent = n < 10 ? "Encore " + (10 - n) + " caractère" + (10 - n > 1 ? "s" : "") : "Parfait 👍"; };
     const f = h("form", { className: "fs", onsubmit: act(async () => {
       if (inp.value.length < 10) throw new Error("10 caractères minimum.");
       try { await api("register", "POST", { pseudo: ob.pseudo, password: inp.value, age: true }); }
       catch (e) { if (/pseudo/i.test(e.message)) { toast(e.message); return go("/pseudo"); } throw e; }
       ob.pseudo = ""; await go("/jouer");
-    }) }, lab, b, h("p", { className: "hint" }, "10 caractères minimum."));
+    }) }, lab, b, hint);
     setTimeout(() => inp.focus(), 50);
-    return screen("dark", back(), h("h1", { className: "sh" }, "Crée un mot de passe"), f);
+    return screen("dark", back(), prog(4), h("h1", { className: "sh" }, "Crée un mot de passe"), f);
   },
 
   login() {
@@ -408,21 +681,17 @@ const views = {
   },
 
   async play() {
-    const u = cfg.user, list = await api("inbox"), week = list.filter(m => dayIdx(m.at) < 7).length;
+    const u = cfg.user, list = await api("inbox"), week = list.filter(m => dayIdx(m.at) < 7).length, favs = list.filter(m => m.fav && !m.arch).length;
     const total = h("div", { className: "big" }, "0"); countUp(total, list.length);
     const actions = h("div", { className: "actions" }, ...Object.entries(NET).map(([k, v]) =>
       h("button", { type: "button", className: "action", onclick: act(() => { store.set("pf", k); return shareStory(k, ownCard(k)); }) },
         h("span", { className: "action-i b-" + k }, ico(v.icon)), h("span", {}, v.name))));
-    const stat = (n, label, icon, color, href) => {
-      const num = h("div", { className: "stat-n" }, "0"); countUp(num, n);
-      return h("a", { href, className: "card stat" }, h("span", { className: "stat-i", style: "background:" + color }, ico(icon)), num, h("span", { className: "muted" }, label));
-    };
     const streak = touchStreak();
     const hero = () => $(".hero")?.replaceChildren(sticker(HEAD, qText(), NET[pf()].color));
     let presets = [...(u.presets || [])];
-    const input = h("input", { maxLength: 80, placeholder: "Écris ta propre question…", ariaLabel: "Ta question", value: u.prompt || "" });
+    const input = h("input", { maxLength: 80, placeholder: "Écris ta propre question…", ariaLabel: "Ta question", value: store.get("qd") || u.prompt || "", oninput: e => store.set("qd", e.target.value) });
     const chips = h("div", { className: "chips" }), mine = h("div", { className: "chips" }), mineLbl = h("span", { className: "lbl" }, "Mes presets");
-    const persist = async prompt => { await api("prompt", "POST", { prompt, presets }); u.prompt = prompt; u.presets = presets; hero(); drawChips(); sfx.ok(); };
+    const persist = async prompt => { await api("prompt", "POST", { prompt, presets }); store.set("qd", ""); u.prompt = prompt; u.presets = presets; hero(); drawChips(); sfx.ok(); };
     const drawChips = () => {
       const cur = qText();
       chips.replaceChildren(...PROMPTS.map(q => h("button", { type: "button", className: "chip" + (cur === q ? " on" : ""), onclick: act(() => { input.value = q; return persist(q === PROMPTS[0] ? "" : q); }) }, q)));
@@ -432,8 +701,7 @@ const views = {
       mine.hidden = mineLbl.hidden = !presets.length;
     };
     drawChips();
-    const picker = h("section", { className: "card qpick" },
-      h("h2", { className: "sec" }, "Ta question", h("small", {}, "Tes amis la voient sur ton lien")), input,
+    const picker = h("section", { className: "card qpick" }, input,
       h("div", { className: "row2" },
         pbtn("Utiliser", () => { const t = input.value.trim(); return persist(t === PROMPTS[0] ? "" : t); }, "pri"),
         pbtn("Enregistrer en preset", () => {
@@ -469,29 +737,41 @@ const views = {
         if (await Notification.requestPermission() !== "granted") throw new Error("Autorise les notifications dans ton navigateur.");
         toast("Alertes activées"); await start();
       }, "soft", ICONS.bell) : null);
+    const alertsOn = !!native || (store.get("alerts") !== "0" && "Notification" in window && Notification.permission === "granted");
+    const tip = (ok, t, sub) => h("div", { className: "srow info tip" + (ok ? " done" : "") }, h("span", { className: "tipk" }, ok ? ico(ICONS.check) : null), h("span", { className: "sl" }, t, sub && h("small", {}, sub)));
     return [
       nav(),
       !u.open && h("p", { className: "warn" }, "Ta boîte est fermée : rouvre-la dans les réglages pour recevoir des messages."),
-      !native && dlCard(),
       h("div", { className: "cols" },
         h("div", { className: "num" }, h("p", { className: "hello" }, "Salut, ", h("b", {}, "@" + u.pseudo)), total, h("p", { className: "muted" }, "messages reçus")),
-        h("div", { className: "actions-wrap" }, actions, h("p", { className: "hint left" }, "Touche un réseau : l’image de ta carte est créée et prête pour ta story.")),
-        habit,
-        h("section", { className: "cardbox" }, h("h2", { className: "sec" }, "Ta carte"),
-          h("div", { className: "hero" }, sticker(HEAD, qText(), NET[pf()].color)),
+        blk("Partager", actions, h("p", { className: "hint left" }, "Touche un réseau : choisis l’image ou le message, le lien est ajouté pour toi."), store.get("quick") === "1" ? pbtn("Options de partage", () => openShare(pf(), ownCard(pf())), "soft", ICONS.share) : null),
+        blk("Ta carte", h("div", { className: "hero" }, sticker(HEAD, qText(), NET[pf()].color)),
           h("div", { className: "urlrow" }, h("span", { className: "urltxt" }, myUrl().replace(/^https?:\/\//, "")),
             h("button", { type: "button", className: "ib", ariaLabel: "Copier le lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy)))),
-        picker,
-        h("div", { className: "stats" }, stat(u.unread, "non lus", ICONS.mail, "#ff7a3d", "/boite"), stat(week, "cette semaine", ICONS.send, "#8b5cf6", "/boite")),
-        h("div", { className: "actw" }, activity(list)),
-        h("a", { href: "/dons", className: "card getapp" }, h("span", { className: "stat-i", style: "background:#ff6b8b" }, ico(ICONS.heart)), h("div", {}, h("b", {}, "Soutenir MistDrop"), h("p", {}, "100 % gratuit, sans pub : un don nous aide")), ico(ICONS.right, "chev")),
-        null)];
+        blk("Ta question", picker),
+        blk("Aperçu", lst(
+          lrow(ICONS.mail, "Non lus", null, "/boite", sval(u.unread), () => { tab = "unread"; }),
+          info(ICONS.send, "Cette semaine", null, sval(week)),
+          lrow(ICONS.star, "Favoris", null, "/boite", sval(favs), () => { tab = "fav"; }),
+          info(ICONS.inbox, "Total", null, sval(list.length)))),
+        blk("Progression", habit),
+        blk("Activité", activity(list)),
+        blk("Pour recevoir plus de messages", lst(
+          tip(done, "Partage ton lien en story aujourd’hui", "Plus tes amis le voient, plus tu reçois"),
+          tip(!!u.prompt, "Personnalise ta question", "Une question originale donne envie de répondre"),
+          tip(alertsOn, "Active les alertes", "Pour répondre tant que le message est frais"))),
+        blk("À découvrir", lst(
+          !inApp && lrow(ICONS.down, "Télécharger l’app Android", "Notifications et partage direct en story", "/telecharger"),
+          lrow(ICONS.heart, "Soutenir MistDrop", "100 % gratuit, sans pub", "/dons"),
+          lrow(ICONS.set, "Réglages", null, "/reglages"))))];
   },
 
   async inbox() {
-    const list = await api("inbox"), unread = list.filter(m => !m.seen && !m.arch).length;
-    const count = { all: list.filter(m => !m.arch).length, fav: list.filter(m => m.fav && !m.arch).length, arch: list.filter(m => m.arch).length };
+    const list = await api("inbox"), unreadList = list.filter(m => !m.seen && !m.arch), unread = unreadList.length;
+    let q = "";
     const box = h("section", { className: "inbox-list" }), tabs = h("div", { className: "tabs", role: "tablist" });
+    const search = h("input", { type: "search", placeholder: "Rechercher dans tes messages", ariaLabel: "Rechercher", autocomplete: "off" });
+    search.oninput = () => { q = search.value.trim().toLowerCase(); draw(); };
     const dayLabel = t => { const d = dayIdx(t); return d === 0 ? "Aujourd’hui" : d === 1 ? "Hier" : new Date(t * 1000).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); };
     const row = (m, i) => {
       const a = h("a", { href: "/boite/" + m.id, className: "irow" + (m.seen ? " read" : "") },
@@ -500,20 +780,30 @@ const views = {
         m.seen ? ico(ICONS.right, "chev") : h("i", { className: "udot" }));
       a.style.setProperty("--i", Math.min(i, 8)); return a;
     };
+    const TABS = [["all", "Tous"], ["unread", "Non lus" + (unread ? " " + unread : "")], ["fav", "Favoris"], ["arch", "Archivés"]];
+    const EMPTY = { all: "Aucun message pour l’instant", unread: "Tout est lu 🎉", fav: "Aucun favori", arch: "Aucun message archivé" };
     const draw = () => {
-      tabs.replaceChildren(...[["all", "Tous"], ["fav", "Favoris"], ["arch", "Archivés"]].map(([k, l]) =>
-        h("button", { type: "button", role: "tab", ariaSelected: String(tab === k), className: tab === k ? "on" : "", onclick: () => { tab = k; draw(); refreshNav(); } }, `${l} (${count[k]})`)));
-      const items = list.filter(m => tab === "arch" ? m.arch : tab === "fav" ? m.fav && !m.arch : !m.arch), groups = [];
+      tabs.replaceChildren(...TABS.map(([k, l]) =>
+        h("button", { type: "button", role: "tab", ariaSelected: String(tab === k), className: tab === k ? "on" : "", onclick: () => { tab = k; draw(); refreshNav(); } }, l)));
+      const base = tab === "arch" ? list.filter(m => m.arch) : tab === "fav" ? list.filter(m => m.fav && !m.arch) : tab === "unread" ? unreadList : list.filter(m => !m.arch);
+      const items = q ? base.filter(m => m.seen && m.text.toLowerCase().includes(q)) : base, groups = [];
       items.forEach(m => { const l = dayLabel(m.at), g = groups.at(-1); if (g && g[0] === l) g[1].push(m); else groups.push([l, [m]]); });
       let n = 0;
       box.replaceChildren(...(groups.length
-        ? groups.flatMap(([l, ms]) => [h("h3", { className: "grp" }, l), h("div", { className: "ilist" }, ...ms.map(m => row(m, n++)))])
-        : [h("div", { className: "empty" }, mascot(), h("b", {}, tab === "all" ? "Aucun message pour l’instant" : "Rien ici pour le moment"), h("span", {}, "Partage ton lien pour recevoir des messages anonymes."),
-            tab === "all" ? pbtn("Partager mon lien", () => shareStory(pf(), ownCard(pf())), "pri") : null)]));
+        ? groups.flatMap(([l, ms]) => [h("h3", { className: "grp" }, l), lst(...ms.map(m => row(m, n++)))])
+        : [h("div", { className: "empty" }, mascot(), h("b", {}, q ? "Aucun résultat" : EMPTY[tab]), h("span", {}, q ? "Essaie un autre mot." : "Partage ton lien pour recevoir des messages anonymes."),
+            !q && tab === "all" ? pbtn("Partager mon lien", () => shareStory(pf(), ownCard(pf())), "pri") : null)]));
     };
     draw();
+    const readAll = act(async () => {
+      const todo = unreadList.slice(0, 60);
+      for (let i = 0; i < todo.length; i += 10) await Promise.all(todo.slice(i, i + 10).map(m => rawApi("msg/" + m.id + "/seen", "POST")));
+      cache.clear(); cfg = await api("config"); noteUnread(cfg); toast("Tout est marqué comme lu"); await start();
+    });
     return [nav(), h("div", { className: "stack w760" },
-      h("header", { className: "top" }, h("div", {}, h("h1", { className: "pgt" }, "Boîte"), h("p", { className: "cap" }, unread ? unread + (unread > 1 ? " messages non lus" : " message non lu") : "Tout est lu"))),
+      h("header", { className: "top" }, h("div", {}, h("h1", { className: "pgt" }, "Boîte"), h("p", { className: "cap" }, unread ? unread + (unread > 1 ? " messages non lus" : " message non lu") : "Tout est lu")),
+        unread ? h("button", { type: "button", className: "ib", ariaLabel: "Tout marquer comme lu", title: "Tout marquer comme lu", onclick: readAll }, ico(ICONS.check)) : null),
+      h("label", { className: "search" }, ico(ICONS.search), search),
       tabs, box)];
   },
 
@@ -527,22 +817,24 @@ const views = {
       const b = h("button", { type: "button", className: "sw" + (i ? "" : " on"), ariaLabel: "Couleur " + (i + 1), onclick: () => { color = c; stk.style.setProperty("--c", c); swatches.forEach(s => s.classList.toggle("on", s === b)); } });
       b.style.background = c; return b;
     });
-    const cardData = () => ({ head: "Message anonyme", body: m.text, color });
-    const arow = (icon, text, fn, cls = "") => { const l = h("span", {}, text), b = h("button", { type: "button", className: "arow " + cls, onclick: act(() => fn(l, b)) }, ico(icon), l); return b; };
+    const cardData = () => ({ head: "Message anonyme", body: m.text, color, msg: "Je réponds à vos messages anonymes 👻" });
+    const arow = (icon, text, fn, cls = "") => { const l = h("span", { className: "sl" }, text), b = h("button", { type: "button", className: "srow " + cls, onclick: act(() => fn(l, b)) }, SI(icon), l); return b; };
     const fav = arow(ICONS.star, m.fav ? "Retirer des favoris" : "Ajouter aux favoris", async l => { await api(`msg/${id}/fav`, "POST"); m.fav = 1 - m.fav; fav.classList.toggle("on", !!m.fav); l.textContent = m.fav ? "Retirer des favoris" : "Ajouter aux favoris"; }, m.fav ? "on" : "");
     const arch = arow(ICONS.archive, m.arch ? "Désarchiver" : "Archiver", async l => { await api(`msg/${id}/arch`, "POST"); m.arch = 1 - m.arch; l.textContent = m.arch ? "Désarchiver" : "Archiver"; });
+    const copyT = arow(ICONS.copy, "Copier le texte", async () => { await navigator.clipboard.writeText(m.text); toast("Texte copié"); });
     const save_ = arow(ICONS.down, "Enregistrer l’image", async () => download(await storyBlob({ ...cardData(), url: myUrl().replace(/^https?:\/\//, "") })));
-    const del = arow(ICONS.trash, "Supprimer", async () => { await api("msg/" + id, "DELETE"); await go("/boite"); });
+    const del = arow(ICONS.trash, "Supprimer", async () => { await api("msg/" + id, "DELETE"); await go("/boite"); }, "danger");
     const rpt = arow(ICONS.shield, "Signaler et bloquer l’expéditeur", async () => { await api("msg/" + id + "/report", "POST"); toast("Signalé et bloqué"); await go("/boite"); }, "danger");
     const reply = pbtn("", () => shareStory(net, cardData()), "pri");
     const label = () => reply.replaceChildren(ico(NET[net].icon), "Répondre en story " + NET[net].name);
     label();
-    const panel = h("section", { className: "card dpanel" },
-      h("span", { className: "lbl" }, "Couleur de la carte"), h("div", { className: "sws" }, ...swatches),
-      h("span", { className: "lbl" }, "Répondre sur"), pills(net, k => { net = k; label(); }), reply,
-      h("div", { className: "arows" }, fav, arch, save_, del, rpt));
     return [nav(), h("header", { className: "top" }, backLink(), h("p", { className: "cap" }, "Message reçu"), h("span")),
-      h("div", { className: "dgrid" }, h("div", {}, stk, h("p", { className: "when" }, ago(m.at))), panel)];
+      h("div", { className: "dgrid" },
+        h("div", {}, stk, h("p", { className: "when" }, ago(m.at))),
+        blk("Répondre", h("div", { className: "card" }, h("span", { className: "lbl" }, "Réseau"), pills(net, k => { net = k; label(); }), reply)),
+        blk("Personnaliser", h("div", { className: "card" }, h("span", { className: "lbl" }, "Couleur de la carte"), h("div", { className: "sws" }, ...swatches))),
+        blk("Actions", lst(fav, arch, copyT, save_)),
+        blk("Zone sensible", lst(del, rpt)))];
   },
 
   settings() {
@@ -574,6 +866,8 @@ const views = {
     const wordsPanel = mini([words], "Enregistrer", async d => { await save({ words: d.words }); toast("Enregistré"); });
 
     /* partage */
+    const msgIn = field("msg", "Ton message de partage", "text"); msgIn.value = shareMsg(); msgIn.maxLength = 140;
+    const msgPanel = mini([msgIn], "Enregistrer", async d => { const t = d.msg.trim(); store.set("s_msg", t === MESSAGES[0] ? "" : t); toast("Enregistré"); });
     const netVal = sv(NET[pf()].name), netPanel = h("div", {}, pills(pf(), k => { netVal.textContent = NET[k].name; }));
 
     /* compte */
@@ -598,13 +892,23 @@ const views = {
         toggle(ICONS.check, "Vibrations", "Un léger retour au toucher", store.get("hap") !== "0", v => { store.set("hap", v ? "1" : "0"); if (v) navigator.vibrate?.(10); })),
       ...group("Partage",
         open(ICONS.share, "Réseau par défaut", netVal, netPanel),
+        toggle(ICONS.send, "Partage rapide", "Partager direct, sans la fenêtre d’options", store.get("quick") === "1", v => { store.set("quick", v ? "1" : "0"); }),
+        open(ICONS.chat, "Message de partage", null, msgPanel),
         row(ICONS.link, "Copier mon lien", sv(myUrl().replace(/^https?:\/\//, "")), () => copy(myUrl()))),
       ...group("Compte",
         open(ICONS.lock, "Mot de passe", null, pwPanel),
         row(ICONS.down, "Exporter mes données", null, async () => download(new Blob([JSON.stringify(await api("export"), null, 2)]), "mes-donnees.json")),
         row(ICONS.left, "Me déconnecter", null, async () => { await api("logout", "POST"); await go("/"); })),
+      ...group("Application",
+        row(ICONS.refresh, upd ? "Mettre à jour" : "Mises à jour", sv(upd ? plural(upd.n, "nouveauté", "nouveautés") : "À jour"), async () => {
+          if (upd) return openUpdate();
+          await checkUpdate();
+          toast(upd ? plural(upd.n, "nouveauté", "nouveautés") + " : touche pour mettre à jour" : "Tu as la dernière version ✅");
+        }),
+        upd ? upd.notes.map(t => info(ICONS.star, t)) : null,
+        info(ICONS.tag, "Version", null, sv(store.get("ver") || "—"))),
       ...group("À propos",
-        !native && rowLink(ICONS.down, "Télécharger l’app", "/telecharger"),
+        !inApp && rowLink(ICONS.down, "Télécharger l’app", "/telecharger"),
         rowLink(ICONS.heart, "Soutenir MistDrop", "/dons"),
         rowLink(ICONS.mail, "Aide", "/aide"),
         rowLink(ICONS.shield, "Confidentialité et règles", "/confidentialite")),
@@ -616,14 +920,17 @@ const views = {
     const p = await api("user/" + encodeURIComponent(pseudo));
     const t0 = Date.now(), hp = h("input", { name: "website", tabIndex: -1, autocomplete: "off", className: "hp", ariaHidden: "true" });
     const text = h("textarea", { name: "text", maxLength: 300, required: true, placeholder: "Écris ton message…", ariaLabel: "Message" }), count = h("small", { className: "cnt" }, "0/300");
-    text.oninput = () => { count.textContent = text.value.length + "/300"; };
+    const dk = "dr:" + p.pseudo; text.value = store.get(dk) || "";
+    text.oninput = () => { count.textContent = text.value.length + "/300"; store.set(dk, text.value); }; text.oninput();
+    const starters = ["Je trouve que tu es…", "J’ai une question : ", "Un secret : ", "Je te défie de…"];
+    const ideas = h("div", { className: "chips wrap" }, ...starters.map(s => h("button", { type: "button", className: "chip", onclick: () => { text.value = s; text.oninput(); text.focus(); } }, s.trim())));
     const box = h("div", { className: "send" });
     const sent = () => box.replaceChildren(h("div", { className: "done" }, h("div", { className: "tick" }, ico(ICONS.check)), h("b", {}, "Message envoyé"), h("p", { className: "muted" }, "@" + p.pseudo + " ne saura pas que c’est toi."), btn("Envoyer un autre message", () => go(location.pathname), "pillbtn soft")));
     const send = h("button", { className: "pillbtn pri" }, ico(ICONS.send), "Envoyer");
-    const f = h("form", { className: "sf", onsubmit: act(async e => { await api("drop/" + p.pseudo, "POST", { ...Object.fromEntries(new FormData(e.target)), t: Date.now() - t0 }); sfx.send(); sent(); }) },
-      sticker(HEAD, qPrompt(p.prompt)), text, hp, count, send, h("p", { className: "note" }, ico(ICONS.lock), "Anonyme, sans inscription"));
+    const f = h("form", { className: "sf", onsubmit: act(async e => { await api("drop/" + p.pseudo, "POST", { ...Object.fromEntries(new FormData(e.target)), t: Date.now() - t0 }); sfx.send(); store.set(dk, ""); sent(); }) },
+      sticker(HEAD, qPrompt(p.prompt)), ideas, text, hp, count, send, h("p", { className: "note" }, ico(ICONS.lock), "Anonyme, sans inscription"));
     box.append(h("div", { className: "phead" }, mascot("sm"), h("div", {}, h("b", {}, "@" + p.pseudo), h("span", {}, "Reçoit tes messages anonymes"))), p.open ? f : h("p", { className: "pad muted" }, "Cette boîte est fermée."));
-    return [box, card(h("h3", {}, "Toi aussi, reçois des messages"), h("p", {}, "Crée ton lien en 30 secondes."), link("Créer mon lien", "/age", "pillbtn pri"))];
+    return [box, blk("Toi aussi", lst(lrow(ICONS.link, "Créer mon lien", "Gratuit, en 30 secondes", "/age"), lrow(ICONS.shield, "Règles et confidentialité", null, "/confidentialite")))];
   },
 
   async getapp() {
@@ -636,55 +943,75 @@ const views = {
       if (!installEvt) throw new Error("Android : menu ⋮ puis « Installer l’application ». iPhone : Partager puis « Sur l’écran d’accueil ».");
       installEvt.prompt(); installEvt = null;
     }, "soft", ICONS.share);
-    const ok = t => h("li", {}, ico(ICONS.check), h("span", {}, t));
-    const step = (n, t) => h("li", {}, h("i", {}, String(n)), h("span", {}, t));
+    const step = (n, t) => h("div", { className: "srow info" }, h("i", { className: "stepn" }, String(n)), h("span", { className: "sl" }, t));
     return [
-      h("section", { className: "dlhero" }, mascot("big"), h("h1", { className: "ttl" }, "MistDrop pour Android"),
+      h("section", { className: "dlhero" }, mascot("big"), h("h1", { className: "pgt" }, "MistDrop pour Android"),
         h("p", { className: "muted" }, "Plus rapide, avec notifications et partage direct en story."), dl,
         apk && h("p", { className: "hint" }, "Gratuit · sans pub · aucun traceur")),
-      card(h("h3", {}, "Pourquoi l’app ?"), h("ul", { className: "checks" },
-        ok("🔔 Une notification dès que quelqu’un t’écrit"), ok("🔴 Une pastille rouge sur l’icône avec le nombre de messages non lus"),
-        ok("📲 Partage en story sur Snapchat, Instagram, TikTok… en un geste"), ok("⚡ S’ouvre instantanément, en plein écran, sans navigateur"))),
-      card(h("h3", {}, "Installer en 3 étapes"), h("ol", { className: "steps" },
+      blk("Pourquoi l’app ?", lst(
+        info(ICONS.bell, "Notifications instantanées", "Dès que quelqu’un t’écrit"),
+        info(ICONS.mail, "Pastille sur l’icône", "Le nombre de messages non lus"),
+        info(ICONS.share, "Partage direct en story", "Snapchat, Instagram, TikTok…"),
+        info(ICONS.home, "Plein écran", "S’ouvre instantanément, sans navigateur"))),
+      blk("Installer en 3 étapes", lst(
         step(1, "Touche « Télécharger l’APK » ci-dessus."),
         step(2, "Ouvre le fichier téléchargé et autorise « Installer des applis inconnues » si Android le demande."),
         step(3, "Ouvre MistDrop et connecte-toi : c’est prêt."))),
-      apk?.sha ? card(h("h3", {}, "Vérifier le fichier"), h("div", { className: "sha" }, h("span", { className: "lbl" }, "Somme SHA-256"), h("code", {}, apk.sha))) : null,
-      card(h("h3", {}, "iPhone / iPad"), h("p", {}, "Il n’y a pas d’application iOS : Apple demande 99 $ par an aux développeurs, et MistDrop reste 100 % gratuit, sans pub. Tu peux l’installer quand même, sans rien payer : Safari, bouton Partager, puis « Sur l’écran d’accueil ».")),
-      card(h("h3", {}, "Sans fichier"), h("p", {}, "Ajoute MistDrop à l’écran d’accueil : même rendu plein écran, rien à télécharger."), install),
-      card(h("h3", {}, "Ce que fait l’app"), h("ul", { className: "checks" },
-        ok("Aucune pub, aucun traceur, aucun outil d’analyse n’est ajouté."),
-        ok("Elle demande seulement internet et l’envoi de notifications."),
-        ok("Elle ouvre uniquement " + host + " en plein écran, rien d’autre."),
-        ok("Elle ne lit ni tes contacts, ni tes photos, ni ta position, ni ton micro."),
-        ok("Les données du service sont celles de la page Confidentialité.")),
-        link("Confidentialité et règles", "/confidentialite", "u"))];
+      apk?.sha && blk("Vérifier le fichier", h("div", { className: "card sha" }, h("span", { className: "lbl" }, "Somme SHA-256"), h("code", {}, apk.sha))),
+      blk("Sans fichier", card(h("p", {}, "Ajoute MistDrop à l’écran d’accueil : même rendu plein écran, rien à télécharger."), install)),
+      blk("iPhone / iPad", card(h("p", {}, "Il n’y a pas d’application iOS : Apple demande 99 $ par an aux développeurs, et MistDrop reste 100 % gratuit, sans pub. Tu peux l’installer quand même, sans rien payer : Safari, bouton Partager, puis « Sur l’écran d’accueil »."))),
+      blk("Ce que fait l’app", lst(
+        info(ICONS.shield, "Aucune pub, aucun traceur", "Aucun outil d’analyse n’est ajouté"),
+        info(ICONS.lock, "Permissions minimales", "Internet et notifications seulement"),
+        info(ICONS.link, "Ouvre uniquement " + host, "En plein écran, rien d’autre"),
+        info(ICONS.check, "Rien de plus", "Ni contacts, ni photos, ni position, ni micro"),
+        lrow(ICONS.shield, "Confidentialité et règles", "Les données du service", "/confidentialite")))];
   },
 
   donate() {
     const PP = "https://www.paypal.me/Nuxiroff", ext = a => Object.assign(a, { target: "_blank", rel: "noopener" });
-    return [ttl("Soutenir MistDrop"),
-      card(h("div", { className: "heartbig" }, ico(ICONS.heart)), h("h3", {}, "MistDrop est 100 % gratuit"),
-        h("p", {}, "Pas de pub, pas d’abonnement, aucun bot. Si tu aimes l’app, un petit don nous aide à payer l’hébergement et à continuer."),
+    return [head("Soutenir MistDrop", "100 % gratuit, sans pub, sans abonnement"),
+      h("div", { className: "card centered" }, h("div", { className: "heartbig" }, ico(ICONS.heart)), h("h3", {}, "Un petit don, un grand coup de main"),
+        h("p", {}, "Pas de pub, pas d’abonnement, aucun bot. Si tu aimes l’app, un don nous aide à payer l’hébergement et à continuer."),
         h("div", { className: "chips wrap" }, ...[2, 5, 10].map(n => ext(link(n + " €", PP + "/" + n, "chip")))),
         ext(link("Faire un don sur PayPal", PP, "pillbtn pri"))),
-      card(h("h3", {}, "Merci 💜"), h("p", {}, "Chaque don compte, même petit. Ils sont facultatifs : tout reste gratuit pour tout le monde."))];
+      blk("Ce que ça finance", lst(
+        info(ICONS.home, "Hébergement", "Pour que MistDrop reste rapide"),
+        info(ICONS.inbox, "Base de données", "Tes messages, stockés en sécurité"),
+        info(ICONS.shield, "Protection anti-spam", "CAPTCHA et modération"))),
+      h("p", { className: "hint" }, "Les dons sont facultatifs : tout reste gratuit pour tout le monde. Merci 💜")];
   },
 
   help() {
-    const q = (a, b) => h("details", { className: "card" }, h("summary", {}, a), h("p", { className: "muted" }, b));
-    return [ttl("Besoin d’aide ?"),
-      q("Comment recevoir des messages ?", "Va dans « Jouer », choisis ton réseau et touche « Partager en story » : l’image de ta carte avec ton lien est créée pour toi."),
-      q("Mes amis voient-ils qui je suis ?", "Non : l’expéditeur reste anonyme envers toi."),
-      q("Comment bloquer quelqu’un ?", "Ouvre le message dans ta boîte puis « Signaler et bloquer »."),
-      q("Comment supprimer mon compte ?", "Réglages, tout en bas : « Supprimer mon compte »."),
-      card("Danger ou harcèlement : appelle le 17 ou le 112. Harcèlement en ligne : 3018.")];
+    const q = (a, b) => h("details", { className: "faq" }, h("summary", {}, a), h("p", {}, b));
+    const tel = (n, sub) => h("a", { href: "tel:" + n, className: "srow" }, SI(ICONS.phone), h("span", { className: "sl" }, n, h("small", {}, sub)), ico(ICONS.right, "chev"));
+    return [head("Aide", "Les réponses à tes questions"),
+      blk("Questions fréquentes", lst(
+        q("Comment recevoir des messages ?", "Va dans « Accueil », choisis ton réseau et touche-le : l’image de ta carte avec ton lien est créée pour ta story."),
+        q("Mes amis voient-ils qui je suis ?", "Oui pour ton pseudo, c’est ton lien. En revanche, l’expéditeur reste anonyme envers toi."),
+        q("Comment changer ma question ?", "Accueil, section « Ta question » : écris la tienne, choisis une idée ou enregistre un preset."),
+        q("Comment bloquer quelqu’un ?", "Ouvre le message dans ta boîte puis « Signaler et bloquer l’expéditeur »."),
+        q("Pourquoi un ami ne peut pas m’écrire ?", "Ta boîte est peut-être fermée, le message contient un mot bloqué, ou il a envoyé trop de messages d’un coup (5 par tranche de 5 minutes)."),
+        q("Combien de temps sont gardés mes messages ?", "1 an maximum. Tu peux aussi les supprimer ou exporter tes données dans les réglages."),
+        q("Comment changer le thème ?", "Réglages, section « Apparence » : Système, Clair ou Sombre."),
+        q("Comment supprimer mon compte ?", "Réglages, tout en bas : « Supprimer mon compte »."))),
+      blk("En cas de danger", lst(tel("17", "Police secours"), tel("112", "Urgence européenne"), tel("3018", "Harcèlement en ligne"))),
+      blk(null, lst(lrow(ICONS.shield, "Confidentialité et règles", null, "/confidentialite")))];
   },
 
   privacy() {
-    return [ttl("Règles et confidentialité"),
-      card("Interdit : harcèlement, menaces, haine, contenu sexuel. En cas de danger, appelle le 17 ou le 112. Contre le harcèlement en ligne : 3018."),
-      card("Données conservées : pseudo, mot de passe haché, réglages, messages (1 an maximum) et une empreinte chiffrée de l’adresse IP des expéditeurs, pour le blocage. L’anonymat vaut envers le destinataire ; la loi peut imposer une coopération avec les autorités. Hébergement : Vercel, base de données Neon, CAPTCHA Cloudflare. Export et suppression dans les réglages.")];
+    return [head("Règles et confidentialité"),
+      blk("Règles", lst(
+        info(ICONS.shield, "Interdit", "Harcèlement, menaces, haine, contenu sexuel"),
+        info(ICONS.lock, "Modération", "Mots bloqués, signalement et blocage de l’expéditeur"),
+        info(ICONS.phone, "En cas de danger", "Appelle le 17 ou le 112. Harcèlement en ligne : 3018"))),
+      blk("Données conservées", lst(
+        info(ICONS.tag, "Compte", "Pseudo, mot de passe haché et réglages"),
+        info(ICONS.mail, "Messages", "1 an maximum"),
+        info(ICONS.shield, "Expéditeurs", "Une empreinte chiffrée de l’adresse IP, pour le blocage"))),
+      blk("Anonymat", card(h("p", {}, "L’anonymat vaut envers le destinataire ; la loi peut imposer une coopération avec les autorités."))),
+      blk("Hébergement", lst(info(ICONS.home, "Vercel", "Hébergement du site"), info(ICONS.inbox, "Neon", "Base de données"), info(ICONS.check, "Cloudflare", "CAPTCHA"))),
+      blk("Tes droits", lst(lrow(ICONS.down, "Exporter mes données", "Dans les réglages", "/reglages"), lrow(ICONS.trash, "Supprimer mon compte", "Dans les réglages", "/reglages")))];
   },
 };
 
@@ -731,12 +1058,19 @@ async function start() {
     if (!cfg) cfg = await api("config");                    // plus d'aller-retour réseau à chaque page
     if (!cfg.human) return swap(gate);
     noteUnread(cfg); if (cfg.user) { liveInit(); api("inbox").catch(() => { }); }
-    if (location.pathname === "/" && cfg.user) history.replaceState(null, "", "/jouer");
+    const first = !launched; launched = true;
+    store.set("ob", cfg.user ? "" : JSON.stringify({ m: ob.m, y: ob.y, ageOk: ob.ageOk, plat: ob.plat, pseudo: ob.pseudo }));
+    if (location.pathname === "/" && cfg.user) {
+      let st = null; try { st = JSON.parse(store.get("st") || "null"); } catch { /* état illisible */ }
+      if (first && st && RESUME.test(st.p) && Date.now() - st.at < 7 * 864e5) { tab = st.t || tab; range = st.r || range; restoreY = st.y || 0; history.replaceState(null, "", st.p); }
+      else history.replaceState(null, "", "/jouer");
+    }
     const p = location.pathname, seg = p.split("/").filter(Boolean), s0 = seg[0] || "";
     const authed = ["jouer", "boite", "reglages"].includes(s0), steps = ["age", "plateforme", "pseudo", "motdepasse", "connexion", "inscription"].includes(s0);
     if (authed && !cfg.user) return go("/connexion");
     if (cfg.user && steps) return go("/jouer");
     if (s0 === "inscription") return go("/age");
+    if (inApp && s0 === "telecharger") return go("/jouer");
     if ((s0 === "plateforme" || s0 === "pseudo") && !ob.ageOk) return go("/age");
     if (s0 === "motdepasse" && !/^[a-z0-9_]{3,20}$/.test(ob.pseudo)) return go("/pseudo");
 
@@ -747,7 +1081,7 @@ async function start() {
       document.body.classList.toggle("app", authed);
       $("#nav").replaceChildren(...(cfg.user ? [] : [link("Connexion", "/connexion", "btn")]));
       app.className = authed ? "appmain" : p.startsWith("/@") ? "narrow" : "page";
-      app.replaceChildren(...list); scrollTo(0, 0); dlBanner();
+      app.replaceChildren(...list); scrollTo({ top: restoreY || 0, behavior: "instant" }); restoreY = null; saveState();
     });
   } catch (e) {
     cfg = null;
@@ -756,6 +1090,10 @@ async function start() {
 }
 
 onclick = e => { const a = e.target.closest("a"); if (a && a.origin === location.origin && !a.download && a.protocol.startsWith("http")) { e.preventDefault(); go(a.pathname); } };
-onpopstate = start;
+onpopstate = () => {
+  if (sheetGuard) { sheetGuard = false; return; }
+  if (sheetEl) { if (sheetEl._closable === false) history.pushState({ sheet: 1 }, "", location.href); else closeSheet(true); return; }
+  start();
+};
 navigator.serviceWorker?.register("/sw.js");
 start();

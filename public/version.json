@@ -1,0 +1,29 @@
+{
+  "v": "2026.12.13-3",
+  "releases": [
+    {
+      "v": "2026.12.13-3",
+      "notes": [
+        "Partage refait : image ou message, le lien est toujours inclus",
+        "Formats Story ou Carré, styles Sombre, Clair, Aurore et Couleur",
+        "Plus d’apps : Messenger, SMS, e-mail, Facebook, Telegram, X…",
+        "Autocollant lien à ajouter en sticker dans ta story",
+        "Partage rapide et message personnalisable dans les réglages",
+        "Mises à jour : liste des nouveautés et relance en un geste",
+        "L’app reprend exactement là où tu t’étais arrêté",
+        "Plus de bouton Télécharger dans l’app"
+      ]
+    },
+    {
+      "v": "2026.12.13-2",
+      "notes": [
+        "Nouveau menu en bas, pleine largeur",
+        "Réglages refaits : thème clair ou sombre, sons, vibrations",
+        "Accueil en sections avec série et objectif du jour",
+        "Boîte : recherche, filtre « non lus » et « tout marquer comme lu »",
+        "Pages Aide, Confidentialité et Dons refaites",
+        "L’app reprend là où tu t’étais arrêté"
+      ]
+    }
+  ]
+}
