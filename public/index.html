@@ -5,32 +5,33 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <title>MistDrop, les messages anonymes</title>
   <meta name="description" content="Reçois les messages anonymes de tes amis avec MistDrop.">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0a0a0f">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#000000">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="MistDrop">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" href="/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
   <script src="/boot.js"></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
+  <script src="/pages.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
   <header>
-    <a href="/" class="logo">
-      <img src="/logo.png" alt="" width="36" height="36">
-      <span>MistDrop</span>
+    <a href="/" class="logo" aria-label="MistDrop, accueil">
+      <span class="logomark"><svg viewBox="0 0 48 48" aria-hidden="true"><rect class="lg-a" width="48" height="48" rx="14"/><path class="lg-b" d="M24 9.500c-7 8-10.500 12.700-10.500 17.500a10.500 10.500 0 0 0 21 0C34.500 22.200 31 17.500 24 9.500z"/><path class="lg-s" d="M19.500 28a4.500 4.500 0 0 0 4.500 4.500"/></svg></span>
+      <span class="lt">MistDrop</span>
     </a>
     <nav id="nav"></nav>
   </header>
-  <main id="app" aria-live="polite"><div class="boot"><img src="/logo.png" alt="" width="72" height="72"></div></main>
+  <main id="app" aria-live="polite"><div class="boot"><span class="logomark"><svg viewBox="0 0 48 48" aria-hidden="true"><rect class="lg-a" width="48" height="48" rx="14"/><path class="lg-b" d="M24 9.500c-7 8-10.500 12.700-10.500 17.500a10.500 10.500 0 0 0 21 0C34.500 22.200 31 17.500 24 9.500z"/><path class="lg-s" d="M19.500 28a4.500 4.500 0 0 0 4.500 4.500"/></svg></span></div></main>
   <footer>
     Réseau 100 % français · <a href="/aide">Aide</a> · <a href="/telecharger" class="foot-dl">Installer l’application</a> · <a href="/dons">Dons</a> · <a href="/confidentialite">Confidentialité et règles</a> · <a href="/credits">Crédits Créateur</a>
   </footer>

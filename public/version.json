@@ -1,6 +1,30 @@
 {
-  "v": "2026.12.13-29",
+  "v": "2026.12.13-33",
   "releases": [
+    {
+      "v": "2026.12.13-33",
+      "notes": [
+        "Nouvelle interface en noir et blanc, plus fluide et plus claire",
+        "Bouton « + » : copier, partager ou épingler ton lien en un geste",
+        "Guide pas à pas pour épingler ton lien sur tes réseaux",
+        "Tutoriel de bienvenue pour les nouveaux comptes",
+        "Thème clair ou sombre en un geste"
+      ]
+    },
+    {
+      "v": "2026.12.13-32",
+      "notes": [
+        "Nouvel accueil façon portefeuille, tout en bleu"
+      ]
+    },
+    {
+      "v": "2026.12.13-31",
+      "notes": [
+        "Nouvelle interface bleu nuit",
+        "Profil, statut et portfolio",
+        "Moins de vérifications à la connexion"
+      ]
+    },
     {
       "v": "2026.12.13-29",
       "notes": [

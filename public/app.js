@@ -5,11 +5,11 @@ const native = window.MistDropApp;
 
 const themeMQ = matchMedia("(prefers-color-scheme: light)");
 function applyTheme() {
-  let pref = "dark"; try { pref = localStorage.getItem("theme") || "dark"; } catch {  }
+  let pref = "system"; try { pref = localStorage.getItem("theme") || "system"; } catch {  }
   const t = pref === "system" ? (themeMQ.matches ? "light" : "dark") : pref;
   document.documentElement.dataset.theme = t;
   document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", t);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#f3f3f7" : "#0c0c0f");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#ffffff" : "#000000");
 }
 themeMQ.addEventListener?.("change", applyTheme); applyTheme();
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -20,14 +20,15 @@ addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = 
 
 const HEAD = "Question anonyme", QUESTION = "Écris-moi de façon anonyme";
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const COLORS = ["#d8c9ff", "#ffc4d9", "#bfe3ff", "#c0f0d8", "#ffe2a8", "#dcdce4"];
+const COLORS = ["#ececef", "#ffffff", "#d4d4d8", "#b8b8bf", "#9a9aa2", "#7c7c84"];
+const BRAND = {"snapchat": "M12.206.793c.99 0 4.347.276 5.93 3.821.529 1.193.403 3.219.299 4.847l-.003.06c-.012.18-.022.345-.03.51.075.045.203.09.401.09.3-.016.659-.12 1.033-.301.165-.088.344-.104.464-.104.182 0 .359.029.509.09.45.149.734.479.734.838.015.449-.39.839-1.213 1.168-.089.029-.209.075-.344.119-.45.135-1.139.36-1.333.81-.09.224-.061.524.12.868l.015.015c.06.136 1.526 3.475 4.791 4.014.255.044.435.27.42.509 0 .075-.015.149-.045.225-.24.569-1.273.988-3.146 1.271-.059.091-.12.375-.164.57-.029.179-.074.36-.134.553-.076.271-.27.405-.555.405h-.03c-.135 0-.313-.031-.538-.074-.36-.075-.765-.135-1.273-.135-.3 0-.599.015-.913.074-.6.104-1.123.464-1.723.884-.853.599-1.826 1.288-3.294 1.288-.06 0-.119-.015-.18-.015h-.149c-1.468 0-2.427-.675-3.279-1.288-.599-.42-1.107-.779-1.707-.884-.314-.045-.629-.074-.928-.074-.54 0-.958.089-1.272.149-.211.043-.391.074-.54.074-.374 0-.523-.224-.583-.42-.061-.192-.09-.389-.135-.567-.046-.181-.105-.494-.166-.57-1.918-.222-2.95-.642-3.189-1.226-.031-.063-.052-.15-.055-.225-.015-.243.165-.465.42-.509 3.264-.54 4.73-3.879 4.791-4.02l.016-.029c.18-.345.224-.645.119-.869-.195-.434-.884-.658-1.332-.809-.121-.029-.24-.074-.346-.119-1.107-.435-1.257-.93-1.197-1.273.09-.479.674-.793 1.168-.793.146 0 .27.029.383.074.42.194.789.3 1.104.3.234 0 .384-.06.465-.105l-.046-.569c-.098-1.626-.225-3.651.307-4.837C7.392 1.077 10.739.807 11.727.807l.419-.015h.06z", "instagram": "M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077", "whatsapp": "M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z", "x": "M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z", "tiktok": "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z", "telegram": "M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z", "messenger": "M12 0C5.24 0 0 4.952 0 11.64c0 3.499 1.434 6.521 3.769 8.61a.96.96 0 0 1 .323.683l.065 2.135a.96.96 0 0 0 1.347.85l2.381-1.053a.96.96 0 0 1 .641-.046A13 13 0 0 0 12 23.28c6.76 0 12-4.952 12-11.64S18.76 0 12 0m6.806 7.44c.522-.03.971.567.63 1.094l-4.178 6.457a.707.707 0 0 1-.977.208l-3.87-2.504a.44.44 0 0 0-.49.007l-4.363 3.01c-.637.438-1.415-.317-.995-.966l4.179-6.457a.706.706 0 0 1 .977-.21l3.87 2.505c.15.097.344.094.491-.007l4.362-3.008a.7.7 0 0 1 .364-.13", "facebook": "M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"};
 const NET = {
-  snapchat: { name: "Snapchat", pkg: "com.snapchat.android", color: "#fffc00", app: "snapchat://", icon: '<path d="M12 3c3 0 4.5 2.2 4.5 5v2.5l2 .8c-.4 1-1.3 1.4-2.2 1.5.4 1 1.2 1.7 2.2 2-1 1-2.3 1-3.5 1.2-.6 1.1-1.6 1.2-3 3-1.4-1.8-2.4-1.9-3-3-1.2-.2-2.5-.2-3.5-1.2 1-.3 1.8-1 2.2-2-.9-.1-1.8-.5-2.2-1.5l2-.8V8c0-2.8 1.5-5 4.5-5z"/>' },
-  instagram: { name: "Instagram", pkg: "com.instagram.android", color: "#ff5c93", app: "instagram://story-camera", icon: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/>' },
-  whatsapp: { name: "WhatsApp", pkg: "com.whatsapp", color: "#25d366", app: "whatsapp://", web: u => "https://wa.me/?text=" + encodeURIComponent(u), icon: '<path d="M4 20l1.3-4.2A8 8 0 1 1 8.3 18.8z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 .8c-.8-.3-1.8-1.3-2.1-2.1l.8-1-1-2z" fill="currentColor" stroke="none"/>' },
-  x: { name: "X", pkg: "com.twitter.android", color: "#ffffff", web: u => "https://x.com/intent/post?text=" + encodeURIComponent(u), icon: '<path d="M5 4l14 16M19 4L5 20"/>' },
-  tiktok: { name: "TikTok", pkg: "com.zhiliaoapp.musically", color: "#25f4ee", app: "tiktok://", icon: '<path d="M14 4v10.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 4c.4 2.3 1.9 3.8 4.5 4"/>' },
-  telegram: { name: "Telegram", pkg: "org.telegram.messenger", color: "#2aabee", app: "tg://", web: u => "https://t.me/share/url?url=" + encodeURIComponent(u), icon: '<path d="M21 4L3 11l6 2.5L11 20l3.2-4 4.8 3.5z"/><path d="M9 13.5L21 4"/>' },
+  snapchat: { name: "Snapchat", pkg: "com.snapchat.android", app: "snapchat://", brand: BRAND.snapchat },
+  instagram: { name: "Instagram", pkg: "com.instagram.android", app: "instagram://story-camera", brand: BRAND.instagram },
+  whatsapp: { name: "WhatsApp", pkg: "com.whatsapp", app: "whatsapp://", web: u => "https://wa.me/?text=" + encodeURIComponent(u), brand: BRAND.whatsapp },
+  x: { name: "X", pkg: "com.twitter.android", web: u => "https://x.com/intent/post?text=" + encodeURIComponent(u), brand: BRAND.x },
+  tiktok: { name: "TikTok", pkg: "com.zhiliaoapp.musically", app: "tiktok://", brand: BRAND.tiktok },
+  telegram: { name: "Telegram", pkg: "org.telegram.messenger", app: "tg://", web: u => "https://t.me/share/url?url=" + encodeURIComponent(u), brand: BRAND.telegram },
 };
 const ICONS = {
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
@@ -80,6 +81,12 @@ const PROMPTS = ["Écris-moi de façon anonyme", "Dis-moi un secret", "Ce que tu
 Object.assign(ICONS, {
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a1 1 0 0 0-1 1c0 2.200 1.600 3.800 4 4M16 6h3a1 1 0 0 1 1 1c0 2.200-1.600 3.800-4 4M12 13v4M8 20h8M10 17h4"/>',
   edit: '<path d="M4 20h4L19 9a2.830 2.830 0 0 0-4-4L4 16z"/><path d="M13.500 6.500l4 4"/>',
+});
+Object.assign(ICONS, {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M4.500 4.500l1.400 1.400M18.100 18.100l1.400 1.400M2.500 12h2M19.500 12h2M4.500 19.500l1.400-1.400M18.100 5.900l1.400-1.400"/>',
+  moon: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>',
+  pin: '<path d="M9 3.500h6l-.8 6 3.300 3.500H6.500l3.300-3.500z"/><path d="M12 13v7.500"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
 });
 let cfg, tab = "all", range = 7, ob = { m: 7, y: new Date().getFullYear() - 18, ageOk: false, plat: "instagram", pseudo: "" };
 const store = {
@@ -235,8 +242,44 @@ addEventListener("pointerdown", e => { if (cfg?.user && e.target.closest?.("a[hr
 const pf = () => NET[store.get("pf")] ? store.get("pf") : "instagram";
 function h(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
 const ico = (d, cls = "") => h("span", { className: "ico " + cls, innerHTML: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` });
+const LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect class="lg-a" width="48" height="48" rx="14"/><path class="lg-b" d="M24 9.500c-7 8-10.500 12.700-10.500 17.500a10.500 10.500 0 0 0 21 0C34.500 22.200 31 17.500 24 9.500z"/><path class="lg-s" d="M19.500 28a4.500 4.500 0 0 0 4.500 4.500"/></svg>';
+const bico = (d, cls = "") => h("span", { className: "ico brand " + cls, innerHTML: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>` });
+const netIco = (k, cls = "") => { const c = chan(k); return c.brand ? bico(c.brand, cls) : ico(c.icon, cls); };
+const themeBtn = () => h("button", { type: "button", className: "ib themebtn", ariaLabel: "Passer en thème clair ou sombre", title: "Clair / sombre",
+  onclick: () => { store.set("theme", document.documentElement.dataset.theme === "light" ? "dark" : "light"); applyTheme(); } }, ico(ICONS.sun, "t-sun"), ico(ICONS.moon, "t-moon"));
+function themePicker() {
+  const box = h("div", { className: "themes", role: "radiogroup", ariaLabel: "Apparence" });
+  const draw = () => {
+    const cur = store.get("theme") || "system";
+    box.replaceChildren(...[["light", "Clair"], ["dark", "Sombre"], ["system", "Auto"]].map(([k, l]) =>
+      h("button", { type: "button", role: "radio", ariaChecked: String(cur === k), className: "th" + (cur === k ? " on" : ""), onclick: () => { store.set("theme", k); applyTheme(); draw(); } }, h("span", { className: "tp tp-" + k }), l)));
+  };
+  draw(); return box;
+}
+const tutoTodo = () => !!cfg?.user && store.get("tuto:" + cfg.user.pseudo) === "todo";
+const heroArt = (id = "ha") => h("span", { className: "heroart", innerHTML: `<svg class="hero-art" viewBox="0 0 360 320" role="img" aria-label="Des amis envoient des messages anonymes sur ton téléphone">
+<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop class="g0" offset="0"/><stop class="g1" offset="1"/></linearGradient></defs>
+<ellipse cx="180" cy="170" rx="172" ry="142" fill="url(#${id})"/>
+<path class="arc" d="M62 100C92 84 100 108 126 120"/><path class="arc" d="M76 176C98 176 106 172 126 172"/><path class="arc" d="M62 252C92 254 100 228 126 216"/>
+<path class="arc" d="M298 128C270 112 262 130 238 136"/><path class="arc" d="M294 236C268 242 262 216 238 210"/>
+<rect class="ph" x="112" y="38" width="136" height="244" rx="28"/><rect class="pn" x="156" y="50" width="48" height="7" rx="3.500"/>
+<circle class="av2" cx="136" cy="90" r="10"/><rect class="ln" x="152" y="82" width="52" height="6" rx="3"/><rect class="ln s" x="152" y="93" width="34" height="5" rx="2.500"/>
+<g class="m"><rect class="bi" x="128" y="118" width="104" height="40" rx="14"/><rect class="bl" x="140" y="130" width="64" height="5" rx="2.500"/><rect class="bl" x="140" y="142" width="42" height="5" rx="2.500"/></g>
+<g class="m m2"><rect class="bs" x="128" y="168" width="84" height="36" rx="14"/><rect class="bd" x="140" y="179" width="52" height="5" rx="2.500"/><rect class="bd" x="140" y="190" width="30" height="5" rx="2.500"/></g>
+<g class="m m3"><rect class="bo" x="128" y="214" width="96" height="36" rx="14"/><rect class="lk" x="140" y="229" width="13" height="10" rx="2.500"/><path class="lk2" d="M143 229v-3a3.500 3.500 0 0 1 7 0v3"/><rect class="bd" x="162" y="229" width="46" height="5" rx="2.500"/></g>
+<g class="sn"><circle class="hd" cx="44" cy="82" r="15"/><text class="q" x="44" y="88.500" text-anchor="middle">?</text><path class="bo2" d="M20 126a24 24 0 0 1 48 0z"/></g>
+<g class="sn s2n"><circle class="hd" cx="46" cy="160" r="15"/><text class="q" x="46" y="166.500" text-anchor="middle">?</text><path class="bo2" d="M22 206a24 24 0 0 1 48 0z"/></g>
+<g class="sn s3n"><circle class="hd" cx="40" cy="236" r="15"/><text class="q" x="40" y="242.500" text-anchor="middle">?</text><path class="bo2" d="M16 282a24 24 0 0 1 48 0z"/></g>
+<g class="sn s2n"><circle class="hd" cx="318" cy="112" r="15"/><text class="q" x="318" y="118.500" text-anchor="middle">?</text><path class="bo2" d="M294 156a24 24 0 0 1 48 0z"/></g>
+<g class="sn s3n"><circle class="hd" cx="314" cy="222" r="15"/><text class="q" x="314" y="228.500" text-anchor="middle">?</text><path class="bo2" d="M290 266a24 24 0 0 1 48 0z"/></g>
+<g class="env e1" transform="translate(84 90)"><g><rect width="24" height="17" rx="4"/><path d="M2.500 4l9.500 7.500L21.500 4"/></g></g>
+<g class="env e2" transform="translate(88 160)"><g><rect width="24" height="17" rx="4"/><path d="M2.500 4l9.500 7.500L21.500 4"/></g></g>
+<g class="env e3" transform="translate(80 236)"><g><rect width="24" height="17" rx="4"/><path d="M2.500 4l9.500 7.500L21.500 4"/></g></g>
+<g class="env e4" transform="translate(262 108)"><g><rect width="24" height="17" rx="4"/><path d="M2.500 4l9.500 7.500L21.500 4"/></g></g>
+<g class="env e2" transform="translate(258 214)"><g><rect width="24" height="17" rx="4"/><path d="M2.500 4l9.500 7.500L21.500 4"/></g></g>
+</svg>` });
 const card = (...k) => h("div", { className: "card" }, ...k);
-const mascot = (c = "") => h("img", { src: "/logo.png", className: "mascot " + c, alt: "Logo MistDrop", width: 88, height: 88 });
+const mascot = (c = "") => h("span", { className: "mascot " + c, role: "img", ariaLabel: "Logo MistDrop", innerHTML: LOGO });
 const link = (label, href, cls = "btn") => h("a", { href, className: cls }, label);
 const screen = (cls, ...k) => h("div", { className: "screen " + cls }, h("div", { className: "inner" }, ...k));
 const back = () => h("button", { type: "button", className: "bk", ariaLabel: "Retour", onclick: () => history.back() }, ico(ICONS.left));
@@ -313,10 +356,10 @@ const msgText = (withLink = true, m = shareMsg()) => m + (withLink ? "\n" + myUr
 const IMG_FORMATS = { story: { name: "Story 9:16", w: 1080, h: 1920 }, square: { name: "Carré 1:1", w: 1080, h: 1080 } };
 const IMG_THEMES = {
   custom: { name: "Perso", bg: ["#000"], pill: "rgba(0,0,0,.3)", ink: "#fff", foot: "#fff" },
-  night: { name: "Sombre", bg: ["#0d0c12"], pill: "#1c1a25", ink: "#f1eff7", foot: "#8b8898" },
-  light: { name: "Clair", bg: ["#f3f3f7"], pill: "#ffffff", ink: "#15151b", foot: "#6c6a78" },
-  aurora: { name: "Aurore", bg: ["#2a1752", "#7c3aed", "#ff7a3d"], pill: "rgba(255,255,255,.2)", ink: "#ffffff", foot: "rgba(255,255,255,.85)" },
-  net: { name: "Couleur", bg: null, pill: "rgba(0,0,0,.3)", ink: "#ffffff", foot: "rgba(255,255,255,.9)" },
+  night: { name: "Sombre", bg: ["#000000"], pill: "#1a1a1a", ink: "#ffffff", foot: "#8e8e93" },
+  light: { name: "Clair", bg: ["#f2f2f2"], pill: "#ffffff", ink: "#0a0a0a", foot: "#68686d" },
+  aurora: { name: "Dégradé", bg: ["#000000", "#2b2b2b", "#8e8e93"], pill: "rgba(255,255,255,.16)", ink: "#ffffff", foot: "rgba(255,255,255,.85)" },
+  net: { name: "Blanc", bg: ["#ffffff"], pill: "#f0f0f0", ink: "#0a0a0a", foot: "#52525b" },
 };
 
 const MSG_WEB = {
@@ -329,10 +372,10 @@ const MSG_WEB = {
   mail: t => "mailto:?subject=" + enc("MistDrop") + "&body=" + enc(t),
 };
 const EXTRA = {
-  messenger: { name: "Messenger", pkg: "com.facebook.orca", icon: ICONS.messenger },
+  messenger: { name: "Messenger", pkg: "com.facebook.orca", brand: BRAND.messenger },
   sms: { name: "SMS", pkg: "", icon: ICONS.chat },
   mail: { name: "E-mail", pkg: "", icon: ICONS.mail },
-  facebook: { name: "Facebook", pkg: "com.facebook.katana", icon: ICONS.facebook },
+  facebook: { name: "Facebook", pkg: "com.facebook.katana", brand: BRAND.facebook },
 };
 const chan = k => NET[k] || EXTRA[k];
 const HINT = {
@@ -354,11 +397,11 @@ function paintBg(x, W, H, T, color) {
 
 const storyBlob = async o => { const c = await storyCanvas(o); return new Promise(r => c.toBlob(r, "image/png")); };
 async function storyCanvas({ scale = 1, head, body, color, url, fmt = shareOpt("fmt"), sty = shareOpt("sty"), link = shareOpt("link") === "1" }) {
-  const [logo] = await Promise.all([logoReady, document.fonts.load('700 80px Inter'), document.fonts.load('500 40px Inter')]);
+  const [logo] = await Promise.all([logoReady, document.fonts.load('700 80px Urbanist'), document.fonts.load('500 40px Urbanist')]);
   const F = IMG_FORMATS[fmt] || IMG_FORMATS.story, T = IMG_THEMES[sty] || IMG_THEMES.night, sq = F === IMG_FORMATS.square, W = F.w, HH = F.h;
   const L = sq ? { x: 110, y: 100, w: 860, h: 600, band: 160, pill: 770, logo: 930, name: 1038, k: .85, ls: 72 }
     : { x: 80, y: 520, w: 920, h: 760, band: 210, pill: 1400, logo: 1640, name: 1820, k: 1, ls: 120 };
-  const SANS = 'Inter, system-ui, sans-serif';
+  const SANS = 'Urbanist, system-ui, sans-serif';
   const P = sty === "custom" ? custom() : null, mine = P && head === HEAD, rad = P ? P.radius : 56;
   const FONT = P ? (FONTS[P.font] || FONTS.sans)[1] : SANS;
   if (P && !sq) L.y += P.y;
@@ -368,12 +411,12 @@ async function storyCanvas({ scale = 1, head, body, color, url, fmt = shareOpt("
   if (P) await paintCustom(x, W, HH, P); else paintBg(x, W, HH, T, color);
 
   x.save(); x.shadowColor = "rgba(0,0,0,.28)"; x.shadowBlur = 70 * scale; x.shadowOffsetY = 24 * scale;
-  x.globalAlpha = P ? P.alpha / 100 : 1; x.fillStyle = P ? P.card : "#fbfaff"; x.beginPath(); x.roundRect(L.x, L.y, L.w, L.h, rad); x.fill(); x.restore();
+  x.globalAlpha = P ? P.alpha / 100 : 1; x.fillStyle = P ? P.card : "#ffffff"; x.beginPath(); x.roundRect(L.x, L.y, L.w, L.h, rad); x.fill(); x.restore();
   x.save(); x.beginPath(); x.roundRect(L.x, L.y, L.w, L.h, rad); x.clip(); x.fillStyle = color; x.fillRect(L.x, L.y, L.w, L.band); x.restore();
 
-  x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = P ? P.headInk : "#1a1626";
+  x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = P ? P.headInk : "#0a0a0a";
   x.font = "500 " + Math.round(44 * L.k) + "px " + SANS; x.fillText(head, W / 2, L.y + L.band / 2, L.w - 120);
-  x.fillStyle = P ? P.ink : "#1a1626";
+  x.fillStyle = P ? P.ink : "#0a0a0a";
 
   const size = Math.round((body.length > 90 ? 52 : body.length > 45 ? 64 : 80) * L.k * (P ? P.size / 100 : 1));
   x.font = `700 ${size}px ${FONT}`;
@@ -397,8 +440,8 @@ async function storyCanvas({ scale = 1, head, body, color, url, fmt = shareOpt("
   return c;
 }
 
-const CUSTOM_DEF = { bg1: "#2a1752", bg2: "#ff7a3d", angle: 160, pattern: "none", card: "#fbfaff", band: "#d8c9ff", headInk: "#1a1626", ink: "#1a1626", foot: "#ffffff", title: "", font: "sans", size: 100, radius: 56, alpha: 100, y: 0, logo: true, deco: "", decoColor: "#ffffff" };
-const FONTS = { sans: ["Moderne", "Inter, system-ui, sans-serif"], serif: ["Élégante", "Georgia, serif"], fun: ["Fun", "'Comic Sans MS', 'Chalkboard SE', cursive"], mono: ["Machine", "'Courier New', monospace"], bold: ["Impact", "Impact, 'Arial Black', sans-serif"] };
+const CUSTOM_DEF = { bg1: "#000000", bg2: "#3f3f46", angle: 160, pattern: "none", card: "#ffffff", band: "#ececef", headInk: "#0a0a0a", ink: "#0a0a0a", foot: "#ffffff", title: "", font: "sans", size: 100, radius: 56, alpha: 100, y: 0, logo: true, deco: "", decoColor: "#ffffff" };
+const FONTS = { sans: ["Moderne", "Urbanist, system-ui, sans-serif"], serif: ["Élégante", "Georgia, serif"], fun: ["Fun", "'Comic Sans MS', 'Chalkboard SE', cursive"], mono: ["Machine", "'Courier New', monospace"], bold: ["Impact", "Impact, 'Arial Black', sans-serif"] };
 const custom = () => { try { return { ...CUSTOM_DEF, ...JSON.parse(store.get("custom") || "{}") }; } catch { return { ...CUSTOM_DEF }; } };
 const imgs = new Map();
 const loadImg = src => {
@@ -434,7 +477,7 @@ const shrink = async file => {
   c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", .82);
 };
 
-const PRESETS = [["Aurore", "#2a1752", "#ff7a3d", "#d8c9ff"], ["Violet", "#12051f", "#a21caf", "#f0abfc"], ["Océan", "#03254c", "#2ec4e6", "#bfe3ff"], ["Bonbon", "#ff5c93", "#ffc4d9", "#ffe2a8"], ["Forêt", "#0b3d2e", "#7bd88f", "#c0f0d8"], ["Nuit", "#050507", "#2b2742", "#8b5cf6"], ["Feu", "#7a0c0c", "#ffb000", "#ffe2a8"], ["Mono", "#000000", "#555560", "#ffffff"]];
+const PRESETS = [["Noir", "#000000", "#3f3f46", "#ececef"], ["Blanc", "#ffffff", "#d4d4d8", "#f4f4f5"], ["Aurore", "#2a1752", "#ff7a3d", "#d8c9ff"], ["Violet", "#12051f", "#a21caf", "#f0abfc"], ["Océan", "#03254c", "#2ec4e6", "#bfe3ff"], ["Bonbon", "#ff5c93", "#ffc4d9", "#ffe2a8"], ["Forêt", "#0b3d2e", "#7bd88f", "#c0f0d8"], ["Nuit", "#050507", "#2b2742", "#2f8cf0"], ["Feu", "#7a0c0c", "#ffb000", "#ffe2a8"], ["Mono", "#000000", "#555560", "#ffffff"]];
 
 function studio() {
   let P = custom(), tab = "presets", mine = [], busy = false, dirty = false, saveT;
@@ -503,12 +546,12 @@ function studio() {
 }
 
 async function linkStickerBlob(url) {
-  const [logo] = await Promise.all([logoReady, document.fonts.load('600 48px Inter')]);
+  const [logo] = await Promise.all([logoReady, document.fonts.load('600 48px Urbanist')]);
   const c = h("canvas", { width: 960, height: 220 }), x = c.getContext("2d");
   x.save(); x.shadowColor = "rgba(0,0,0,.25)"; x.shadowBlur = 24; x.shadowOffsetY = 8;
   x.fillStyle = "#ffffff"; x.beginPath(); x.roundRect(30, 20, 900, 160, 80); x.fill(); x.restore();
   if (logo) { x.save(); x.beginPath(); x.roundRect(62, 52, 96, 96, 28); x.clip(); x.drawImage(logo, 62, 52, 96, 96); x.restore(); }
-  x.fillStyle = "#15151b"; x.textAlign = "left"; x.textBaseline = "middle"; x.font = "600 48px Inter, system-ui, sans-serif"; x.fillText(url, 186, 102, 720);
+  x.fillStyle = "#15151b"; x.textAlign = "left"; x.textBaseline = "middle"; x.font = "600 48px Urbanist, system-ui, sans-serif"; x.fillText(url, 186, 102, 720);
   return new Promise(r => c.toBlob(r, "image/png"));
 }
 const toB64 = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(",")[1]); f.readAsDataURL(blob); });
@@ -517,7 +560,7 @@ const download = (blob, name = "mistdrop-story.png") => {
   const a = h("a", { href: URL.createObjectURL(blob), download: name });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
-const ownCard = net => ({ head: HEAD, body: qText(), color: NET[net].color });
+const ownCard = () => ({ head: HEAD, body: qText(), color: COLORS[0] });
 const markGoal = card => {
   if (card?.head === HEAD && store.get("sh") !== new Date().toDateString()) { store.set("sh", new Date().toDateString()); return true; }
   return false;
@@ -584,7 +627,7 @@ const sticker = (head, body, color = COLORS[0]) => {
 const pills = (cur, pick) => {
   const box = h("div", { className: "pf", role: "group" });
   const draw = c => box.replaceChildren(...Object.entries(NET).map(([k, v]) =>
-    h("button", { type: "button", className: k === c ? "on" : "", ariaPressed: String(k === c), onclick: () => { store.set("pf", k); pick(k); draw(k); } }, ico(v.icon), v.name)));
+    h("button", { type: "button", className: k === c ? "on" : "", ariaPressed: String(k === c), onclick: () => { store.set("pf", k); pick(k); draw(k); } }, netIco(k), v.name)));
   draw(cur); return box;
 };
 const wheel = (items, idx, onchange, cls) => {
@@ -624,26 +667,79 @@ const TABS = [["accueil", "/accueil", ICONS.home, "Accueil"], ["boite", "/boite"
 const SUB = ["perso", "dons", "aide", "confidentialite", "credits", "telecharger"];
 const navKey = () => { const s = location.pathname.split("/")[1]; return SUB.includes(s) ? "reglages" : s; };
 const navEl = h("nav", { id: "dock-nav", className: "dock", ariaLabel: "Navigation principale", hidden: true });
-navEl.append(h("a", { href: "/accueil", className: "nbrand", ariaLabel: "MistDrop" }, h("img", { src: "/logo.png", alt: "", width: 34, height: 34 }), h("span", {}, "MistDrop")));
+const tabsEl = h("div", { className: "dtabs" });
+const fab = h("button", { type: "button", className: "fab", ariaLabel: "Actions rapides", onclick: act(() => togglePlus()) }, ico(ICONS.plus), h("span", { className: "nl" }, "Partager mon lien"));
+navEl.append(h("a", { href: "/accueil", className: "nbrand", ariaLabel: "MistDrop" }, mascot("sm"), h("span", {}, "MistDrop")), tabsEl, fab);
 TABS.forEach(([k, href, ic, label]) => {
   const a = h("a", { href, className: "ni", ariaLabel: label, title: label, onclick: () => { if (k === "boite") tab = "all"; } }, ico(ic), h("span", { className: "nl" }, label));
-  a.dataset.k = k; navEl.append(a);
+  a.dataset.k = k; tabsEl.append(a);
 });
 document.body.append(navEl);
+let plusEl = null;
+function closePlus() {
+  if (!plusEl) return;
+  const el = plusEl; plusEl = null;
+  fab.classList.remove("open"); fab.setAttribute("aria-expanded", "false"); el.classList.add("out");
+  setTimeout(() => el.remove(), reduced ? 0 : 220);
+}
+function togglePlus() { if (plusEl) closePlus(); else openPlus(); }
+function openPlus() {
+  if (!cfg?.user) return;
+  const run = fn => act(async () => { closePlus(); await fn(); });
+  const item = (icon, label, fn) => h("button", { type: "button", role: "menuitem", className: "pm-i", onclick: run(fn) }, h("span", { className: "pm-ic" }, ico(icon)), h("span", {}, label));
+  const grid = h("div", { className: "pm-grid", role: "menu" },
+    item(ICONS.share, "Partager", () => openShare(pf())),
+    item(ICONS.copy, "Copier mon lien", () => copy(myUrl())),
+    item(ICONS.pin, "Épingler dans ma bio", () => openShare(pf(), null, { guide: "bio" })),
+    item(ICONS.palette, "Ma story", () => go("/perso")),
+    item(ICONS.edit, "Ma question", () => openQuestion()),
+    item(ICONS.down, "Enregistrer l’image", async () => download(await storyBlob({ ...ownCard(), url: myUrl().replace(/^https?:\/\//, "") }))));
+  [...grid.children].forEach((c, i) => c.style.setProperty("--i", i));
+  plusEl = h("div", { className: "pm", onclick: e => { if (e.target === plusEl) closePlus(); } },
+    h("div", { className: "pm-card" }, h("b", { className: "pm-t" }, "Actions rapides"), h("p", { className: "pm-u" }, myUrl().replace(/^https?:\/\//, "")), grid));
+  document.body.append(plusEl); fab.classList.add("open"); fab.setAttribute("aria-expanded", "true");
+}
+addEventListener("keydown", e => { if (e.key === "Escape") closePlus(); });
 const syncNav = (show = !navEl.hidden) => {
-  navEl.hidden = !show;
+  navEl.hidden = !show; if (!show) closePlus();
   const cur = navKey(), unread = cfg?.user?.unread || 0;
-  for (const a of navEl.children) {
+  for (const a of tabsEl.children) {
     a.classList.toggle("on", a.dataset.k === cur);
     if (a.dataset.k === "boite") { a.querySelector(".nb")?.remove(); if (unread) a.append(h("i", { className: "nb" }, unread > 9 ? "9+" : String(unread))); }
   }
 };
 const refreshNav = () => syncNav();
 
-const SHARE_IMG = ["snapchat", "instagram", "whatsapp", "telegram", "x", "tiktok", "messenger", "facebook"];
-function openShare(net0, card) {
-  card ||= ownCard(net0 || pf());
-  let adv = false, objUrl = "", tk = 0;
+const SHARE_IMG = ["instagram", "snapchat", "tiktok", "whatsapp", "x", "telegram", "messenger", "facebook"];
+const GUIDE = {
+  instagram: {
+    bio: ["Ouvre ton profil, puis « Modifier le profil »", "Touche « Liens », puis « Ajouter un lien externe »", "Colle ton lien MistDrop et enregistre : il reste affiché sous ta bio"],
+    story: ["Crée une story, puis touche le sticker « Lien »", "Colle ton lien (ou ajoute l’image de ta carte)", "Publie : tes amis touchent le lien pour t’écrire"] },
+  snapchat: {
+    bio: ["Snapchat n’a pas de lien cliquable dans le profil", "Colle plutôt ton lien dans une story, onglet « Story ou post »"],
+    story: ["Prends un snap ou ajoute l’image de ta carte", "Touche le trombone, puis colle ton lien", "Envoie-le à ta story : tes amis glissent vers le haut pour écrire"] },
+  tiktok: {
+    bio: ["Ouvre ton profil, puis « Modifier le profil »", "Colle ton lien dans « Bio » (ou « Site web » si tu y as accès)", "Enregistre : le lien reste visible sur ton profil"],
+    story: ["Enregistre l’image de ta carte", "Publie-la en photo ou en story TikTok", "Écris « lien en bio » pour que tes amis le trouvent"] },
+  whatsapp: {
+    bio: ["Ouvre « Réglages », puis ton profil", "Touche « Infos » et colle ton lien", "Enregistre : tes contacts le voient sur ton profil"],
+    story: ["Ouvre l’onglet « Actus » ou « Statuts », puis le crayon", "Colle ton lien ou ajoute l’image de ta carte", "Publie : tes contacts peuvent toucher le lien"] },
+  x: {
+    bio: ["Ouvre ton profil, puis « Modifier le profil »", "Colle ton lien dans « Site web »", "Enregistre : il reste visible sous ton nom"],
+    story: ["Publie un post avec ton lien", "Touche « ⋯ » sur ce post", "Choisis « Épingler sur votre profil » : il reste en haut"] },
+  telegram: {
+    bio: ["Ouvre « Paramètres », puis « Modifier »", "Colle ton lien dans « À propos »", "Enregistre : il s’affiche sur ton profil"],
+    story: ["Touche « + » dans les stories", "Ajoute l’image de ta carte et colle ton lien en légende", "Publie : tes contacts peuvent le toucher"] },
+};
+const openNet = k => {
+  const n = chan(k), url = myUrl();
+  if (touch && n.app) location.href = n.app;
+  else if (n.web) open(n.web(url), "_blank", "noopener");
+  else toast("Ouvre " + n.name + " et colle ton lien");
+};
+function openShare(net0, card, o = {}) {
+  const own = !card || card.head === HEAD; card ||= ownCard();
+  let adv = false, objUrl = "", tk = 0, gnet = GUIDE[o.net || net0] ? (o.net || net0) : "instagram", gmode = o.guide === "story" ? "story" : "bio";
   const img = h("img", { className: "sh-prev", alt: "Aperçu de l’image" });
   const urlTxt = () => myUrl().replace(/^https?:\/\//, "");
   const build = () => storyBlob({ ...card, url: urlTxt() });
@@ -654,13 +750,24 @@ function openShare(net0, card) {
     const old = objUrl; objUrl = URL.createObjectURL(b); img.src = objUrl; if (old) setTimeout(() => URL.revokeObjectURL(old), 2000);
   };
   const body = sheet("share", "Partager mon lien", []);
+  const guideBox = h("div", { className: "guide" });
+  const paintGuide = () => {
+    const n = chan(gnet);
+    guideBox.replaceChildren(
+      h("div", { className: "gtabs", role: "tablist", ariaLabel: "Choisis ton réseau" }, ...Object.keys(GUIDE).map(k =>
+        h("button", { type: "button", role: "tab", className: "gt-n" + (k === gnet ? " on" : ""), ariaLabel: chan(k).name, ariaSelected: String(k === gnet), onclick: () => { gnet = k; paintGuide(); } }, netIco(k)))),
+      h("div", { className: "seg" }, ...[["bio", "Épingler dans ma bio"], ["story", "Story ou post"]].map(([k, l]) =>
+        h("button", { type: "button", className: k === gmode ? "on" : "", onclick: () => { gmode = k; paintGuide(); } }, l))),
+      h("ol", { className: "steps" }, ...GUIDE[gnet][gmode].map(t => h("li", {}, t))),
+      h("div", { className: "row2" }, pbtn("Copier le lien", () => copy(myUrl()), "soft", ICONS.copy), pbtn("Ouvrir " + n.name, () => openNet(gnet), "pri", ICONS.right)));
+  };
   const draw = () => {
     const chips = (obj, key) => h("div", { className: "chips wrap" }, ...Object.entries(obj).map(([k, v]) =>
       h("button", { type: "button", className: "chip" + (shareOpt(key) === k ? " on" : ""), onclick: () => { setOpt(key, k); draw(); refresh(); } }, v.name)));
-    const cell = (k, name, icon, fn) => h("button", { type: "button", className: "action", onclick: act(fn) }, h("span", { className: "action-i b-" + k }, ico(icon)), h("span", {}, name));
+    const cell = (name, icon, fn) => h("button", { type: "button", className: "action", onclick: act(fn) }, h("span", { className: "action-i" }, icon), h("span", {}, name));
     const grid = h("div", { className: "sgrid", role: "group", ariaLabel: "Réseaux et applications" },
-      ...SHARE_IMG.map(k => cell(k, chan(k).name, chan(k).icon, () => { if (NET[k]) store.set("pf", k); return sendImage(k, card, { text: caption() }); })),
-      cell("more", "Plus", ICONS.more, () => sendImage(pf(), card, { text: caption(), any: true })));
+      ...SHARE_IMG.map(k => cell(chan(k).name, netIco(k), () => { if (NET[k]) store.set("pf", k); return sendImage(k, card, { text: caption() }); })),
+      cell("Plus", ico(ICONS.more), () => sendImage(pf(), card, { text: caption(), any: true })));
     const more = h("details", { className: "faq", open: adv },
       h("summary", {}, SI(ICONS.palette), h("span", { className: "sl" }, "Personnaliser l’image")),
       h("div", { className: "sh-advb" },
@@ -670,12 +777,18 @@ function openShare(net0, card) {
         lst(toggleRow(ICONS.link, "Lien visible sur l’image", null, shareOpt("link") === "1", v => { setOpt("link", v ? "1" : "0"); refresh(); }),
           srowBtn(ICONS.palette, "Créer mon propre style", null, async () => { closeSheet(true); await go("/perso"); }))));
     more.ontoggle = () => { adv = more.open; if (adv) refresh(); };
-    body.replaceChildren(grid,
-      lst(srowBtn(ICONS.copy, "Copier le lien", urlTxt(), () => copy(myUrl())),
-        srowBtn(ICONS.down, "Enregistrer l’image", IMG_FORMATS[shareOpt("fmt")]?.name, async () => download(await build()))),
-      lst(more));
+    paintGuide();
+    body.replaceChildren(...[
+      own ? h("div", { className: "linkbox" }, h("span", { className: "lbl" }, "Ton lien"),
+        h("button", { type: "button", className: "lk-url", ariaLabel: "Copier mon lien", onclick: act(() => copy(myUrl())) }, h("span", {}, urlTxt()), ico(ICONS.copy)),
+        h("div", { className: "row2" }, pbtn("Copier le lien", () => copy(myUrl()), "pri", ICONS.copy),
+          navigator.share ? pbtn("Envoyer", () => navigator.share({ title: "MistDrop", text: msgText(false), url: myUrl() }).catch(e => { if (e.name !== "AbortError") throw e; }), "soft", ICONS.share) : null)) : null,
+      h("h3", { className: "sec" }, own ? "Poster ta carte en image" : "Envoyer l’image"), grid,
+      own ? h("h3", { className: "sec" }, "Comment partager ton lien ?") : null, own ? guideBox : null,
+      lst(srowBtn(ICONS.down, "Enregistrer l’image", IMG_FORMATS[shareOpt("fmt")]?.name, async () => download(await build()))), lst(more)].filter(Boolean));
   };
   draw();
+  if (o.guide && own) setTimeout(() => guideBox.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" }), 180);
 }
 
 function openQuestion() {
@@ -694,10 +807,10 @@ function openQuestion() {
 const views = {
   splash() {
     return screen("splash",
-      h("div", { className: "hero3" }, mascot("big"), sticker(HEAD, QUESTION)),
+      h("div", { className: "hero3" }, heroArt("hs")),
       h("div", { className: "sp-copy" },
-        h("h1", { className: "word" }, "MistDrop"),
-        h("p", { className: "tag" }, "Un lien en story, et tes amis t’écrivent sans se montrer."),
+        h("h1", { className: "sp-h" }, "Reçois les messages anonymes de tes amis"),
+        h("p", { className: "tag" }, "Partage ton lien en story ou dans ta bio. Ils t’écrivent sans se montrer, toi seul les lis."),
         h("div", { className: "bot" },
           h("button", { className: "white", onclick: () => go("/age") }, "Commencer"),
           link("J’ai déjà un compte", "/connexion", "ghost"),
@@ -718,7 +831,7 @@ const views = {
   plat() {
     const box = h("div", { className: "opts" });
     const draw = () => box.replaceChildren(...Object.entries(NET).map(([k, v]) =>
-      h("button", { type: "button", className: "opt" + (ob.plat === k ? " on" : ""), onclick: () => { ob.plat = k; draw(); } }, ico(v.icon, "pi i-" + k), v.name, h("i", { className: "rdot" }))));
+      h("button", { type: "button", className: "opt" + (ob.plat === k ? " on" : ""), onclick: () => { ob.plat = k; draw(); } }, netIco(k, "pi"), v.name, h("i", { className: "rdot" }))));
     draw();
     const next = h("button", { className: "white", onclick: () => { store.set("pf", ob.plat); go("/pseudo"); } }, "Continuer");
     return screen("dark", back(), prog(2), h("h1", { className: "sh" }, "Où vas-tu partager ton lien ?"), box, h("div", { className: "bot" }, next));
@@ -744,14 +857,14 @@ const views = {
       let r;
       try { r = await api("register", "POST", { pseudo: ob.pseudo, password: inp.value, age: true, captcha }); }
       catch (e) { cap.reset(); if (/pseudo/i.test(e.message)) { toast(e.message); return go("/pseudo"); } throw e; }
-      ob.pseudo = ""; app.replaceChildren(recoveryScreen(r.recovery));
+      store.set("tuto:" + ob.pseudo, "todo"); ob.pseudo = ""; app.replaceChildren(recoveryScreen(r.recovery));
     }) }, lab, cap.box, b, hint);
     setTimeout(() => inp.focus(), 50);
     return screen("dark", back(), prog(4), h("h1", { className: "sh" }, "Crée un mot de passe"), f);
   },
 
   login() {
-    const [l1, i1] = pillInput("pseudo", "pseudo", "text", "@"), [l2, i2] = pillInput("password", "mot de passe", "password"), b = nextBtn("Me connecter"), cap = captchaBox();
+    const [l1, i1] = pillInput("pseudo", "pseudo", "text", "@"), [l2, i2] = pillInput("password", "mot de passe", "password"), b = nextBtn("Me connecter"), cap = { box: "", token: () => "", reset() { } };
     const chk = () => { b.disabled = !(i1.value && i2.value); }; i1.oninput = chk; i2.oninput = chk;
     const f = h("form", { className: "fs", onsubmit: act(async () => { const captcha = cap.token(); try { await api("login", "POST", { pseudo: i1.value.trim(), password: i2.value, captcha }); } catch (e) { cap.reset(); throw e; } await go("/accueil"); }) }, l1, l2, cap.box, b, link("Créer un compte", "/age", "ghost"), h("p", { className: "hint" }, link("Mot de passe oublié ?", "/recuperation", "u")));
     setTimeout(() => i1.focus(), 50);
@@ -760,7 +873,7 @@ const views = {
 
   recover() {
     const [l0, i0] = pillInput("pseudo", "pseudo", "text", "@"), [l1, i1] = pillInput("code", "code de récupération", "text"), [l2, i2] = pillInput("password", "nouveau mot de passe", "password");
-    const b = nextBtn("Réinitialiser"), cap = captchaBox();
+    const b = nextBtn("Réinitialiser"), cap = { box: "", token: () => "", reset() { } };
     i1.autocomplete = "off"; i1.autocapitalize = "characters"; i1.spellcheck = false; i2.autocomplete = "new-password";
     const chk = () => { b.disabled = !(i0.value.trim().length >= 3 && i1.value.replace(/[^a-z0-9]/gi, "").length >= 16 && i2.value.length >= 10); };
     i0.oninput = () => { i0.value = i0.value.toLowerCase().replace(/\s/g, ""); chk(); }; i1.oninput = chk; i2.oninput = chk;
@@ -777,33 +890,37 @@ const views = {
     const u = cfg.user, list = await api("inbox");
     const total = Math.max(+u.total || 0, list.length), streak = touchStreak();
     const bins = Array(7).fill(0); for (const m of list) { const d = dayIdx(m.at); if (d >= 0 && d < 7) bins[6 - d]++; }
-    const peak = Math.max(...bins, 1), today = bins[6], hr = new Date().getHours();
-    const num = h("div", { className: "tally-n" }, "0"); countUp(num, total);
+    const peak = Math.max(...bins, 1), today = bins[6];
+    const num = h("span", { className: "tally-n" }, "0"); countUp(num, total);
     const spark = h("div", { className: "spark", ariaHidden: "true" }, ...bins.map((v, i) => { const e = h("i", { className: i === 6 ? "now" : "" }); e.style.setProperty("--h", Math.max(10, Math.round(v / peak * 100)) + "%"); return e; }));
     const rankSub = h("small", {}, meC ? meText(meC.d) : "\u00a0"); loadMe().then(m => { rankSub.textContent = meText(m); });
     const canAlert = pushOK() && !!cfg.vapid && Notification.permission === "default";
-    return [
-      h("header", { className: "htop" }, mascot("sm"), iconLink(ICONS.set, "/reglages", "Réglages")),
-      h("h1", { className: "greet" }, hr >= 18 || hr < 5 ? "Bonsoir" : "Bonjour", h("b", {}, "@" + u.pseudo)),
-      u.open ? null : h("a", { href: "/reglages", className: "warn" }, "Ta boîte est fermée. Touche ici pour la rouvrir."),
-      h("section", { className: "card hero" },
-        h("a", { href: "/boite", className: "tally", ariaLabel: "Ouvrir ma boîte", onclick: () => { tab = "all"; } },
-          h("div", { className: "tally-top" }, h("span", {}, "Messages reçus"), u.unread ? h("span", { className: "pop" }, u.unread + (u.unread > 1 ? " non lus" : " non lu")) : null),
-          h("div", { className: "tally-row" }, num, spark),
-          h("p", { className: "cap" }, total ? (today ? "+" + fmtN(today) + " aujourd’hui" : "Rien de nouveau aujourd’hui") : "Partage ton lien pour recevoir ton premier message.")),
-        h("div", { className: "linkrow" }, h("span", { className: "urltxt" }, myUrl().replace(/^https?:\/\//, "")),
-          h("button", { type: "button", className: "ib", ariaLabel: "Copier le lien", onclick: act(() => copy(myUrl())) }, ico(ICONS.copy))),
-        pbtn("Partager mon lien", () => openShare(pf()), "pri", ICONS.share)),
-      h("div", { className: "bento" },
-        h("button", { type: "button", className: "tile tall", onclick: act(openQuestion) }, h("small", {}, "Ta question"), h("span", { className: "q" }, qText()), h("span", { className: "go" }, ico(ICONS.edit))),
-        h("a", { href: "/boite", className: "tile", onclick: () => { tab = "unread"; } }, h("small", {}, "Non lus"), h("b", { className: "big" }, fmtN(u.unread))),
-        h("button", { type: "button", className: "tile", onclick: act(showStreak) }, h("small", {}, "Série"), h("b", { className: "big flame" }, ico(ICONS.flame), String(streak)))),
-      h("a", { href: "/classement", className: "card rowcard" }, SI(ICONS.trophy),
-        h("span", { className: "sl" }, "Classement", rankSub), ico(ICONS.right, "chev")),
+    const tile = (tag, icon, title, sub, props) => h(tag, { className: "tile", ...props }, h("span", { className: "si" }, ico(icon)), h("b", {}, title), sub);
+    const left = [
+      h("section", { className: "hcard" },
+        h("div", { className: "hc-top" }, h("span", {}, "Messages reçus"), h("button", { type: "button", className: "hc-ref", ariaLabel: "Actualiser", onclick: act(start) }, ico(ICONS.refresh))),
+        h("a", { href: "/boite", className: "hc-num", onclick: () => { tab = "all"; } }, num, u.unread ? h("em", { className: "pop" }, u.unread + " non lu" + (u.unread > 1 ? "s" : "")) : null),
+        h("p", { className: "hc-sub" }, today ? "+" + fmtN(today) + " aujourd’hui" : "Rien de nouveau aujourd’hui"), spark),
+      h("section", { className: "card linkcard" },
+        h("div", { className: "lc-head" }, h("b", {}, "Ton lien"), h("span", { className: "chip-s" }, u.open ? "Boîte ouverte" : "Boîte fermée")),
+        h("button", { type: "button", className: "lc-url", ariaLabel: "Copier mon lien", onclick: act(() => copy(myUrl())) }, h("span", {}, myUrl().replace(/^https?:\/\//, "")), ico(ICONS.copy)),
+        h("div", { className: "row2" }, pbtn("Copier", () => copy(myUrl()), "soft", ICONS.copy), pbtn("Partager", () => openShare(pf()), "pri", ICONS.share)),
+        h("div", { className: "lc-nets" }, h("span", {}, "Épingler"), ...["instagram", "snapchat", "tiktok", "whatsapp", "x"].map(k =>
+          h("button", { type: "button", className: "netb", ariaLabel: "Épingler sur " + chan(k).name, title: chan(k).name, onclick: act(() => openShare(pf(), null, { guide: "bio", net: k })) }, netIco(k))))),
+      h("div", { className: "duo" },
+        tile("a", ICONS.trophy, "Classement", rankSub, { href: "/classement" }),
+        tile("button", ICONS.flame, "Série", h("small", {}, streak + (streak > 1 ? " jours" : " jour")), { type: "button", onclick: act(showStreak) }))];
+    const right = [
+      PAGES.recent(list),
+      h("button", { type: "button", className: "card rowcard ask-q", onclick: act(openQuestion) }, SI(ICONS.edit), h("span", { className: "sl" }, "Ta question", h("small", {}, qText())), ico(ICONS.right, "chev")),
+      h("section", { className: "card promo" }, h("div", {}, h("b", {}, "Plus de messages, plus de points"), h("p", {}, "Épingle ton lien dans ta bio pour que tes amis puissent t’écrire à tout moment."),
+        pbtn("Voir comment", () => openShare(pf(), null, { guide: "bio" }), "soft")), ico(ICONS.pin)),
       canAlert ? pbtn("Être prévenu quand quelqu’un m’écrit", async () => {
         store.set("alerts", "1"); await pushOn();
         pushFor = cfg.user.pseudo; toast("Alertes activées"); await start();
       }, "soft", ICONS.bell) : null];
+    return [u.open ? null : h("a", { href: "/reglages", className: "warn" }, "Ta boîte est fermée. Touche ici pour la rouvrir."),
+      h("div", { className: "home" }, h("div", { className: "hc" }, ...left), h("div", { className: "hc" }, ...right.filter(Boolean)))];
   },
 
   async inbox() {
@@ -898,13 +1015,7 @@ const views = {
     const field = (name, ph, type = "password") => h("input", { name, placeholder: ph, type, ariaLabel: ph, autocomplete: "off", required: type === "password" });
     const mini = (fields, label, submit, cls = "pri") => h("form", { onsubmit: act(e => submit(Object.fromEntries(new FormData(e.target)))) }, ...fields, h("button", { className: "pillbtn " + cls }, label));
 
-    const THEMES = [["system", "Auto"], ["light", "Clair"], ["dark", "Sombre"]], themeBox = h("div", { className: "themes", role: "radiogroup", ariaLabel: "Apparence" });
-    const drawTheme = () => {
-      const cur = store.get("theme") || "dark";
-      themeBox.replaceChildren(...THEMES.map(([k, l]) => h("button", { type: "button", role: "radio", ariaChecked: String(cur === k), className: "th" + (cur === k ? " on" : ""), onclick: () => { store.set("theme", k); applyTheme(); drawTheme(); } },
-        h("span", { className: "tp tp-" + k }), l)));
-    };
-    drawTheme();
+    const themeBox = themePicker();
 
     const words = field("words", "Mots à bloquer, séparés par des virgules", "text"); words.value = u.words;
     const nWords = u.words.split(",").filter(x => x.trim()).length;
@@ -943,6 +1054,7 @@ const views = {
         lrow(ICONS.heart, "Soutenir MistDrop", null, "/dons"),
         !inApp && lrow(ICONS.down, "Installer l’application", null, "/telecharger"),
         lrow(ICONS.help, "Aide", null, "/aide"),
+        lrow(ICONS.star, "Revoir le tutoriel", null, "/tutoriel"),
         lrow(ICONS.shield, "Confidentialité et règles", null, "/confidentialite"),
         lrow(ICONS.user, "Crédits Créateur", null, "/credits"))),
       h("p", { className: "hint" }, "MistDrop · Réseau 100 % français")];
@@ -960,10 +1072,46 @@ const views = {
     const ideas = h("div", { className: "chips" }, ...starters.map(s => h("button", { type: "button", className: "chip", onclick: () => { text.value = s; text.oninput(); text.focus(); } }, s.trim())));
     const box = h("div", { className: "send" });
     const sent = () => box.replaceChildren(h("div", { className: "done" }, h("div", { className: "tick" }, ico(ICONS.check)), h("b", {}, "Message envoyé"), h("p", { className: "muted" }, "@" + p.pseudo + " ne saura pas que c’est toi."), btn("Envoyer un autre message", () => go(location.pathname), "pillbtn soft")));
-    const f = h("form", { className: "sf", onsubmit: act(async e => { await api("drop/" + p.pseudo, "POST", { ...Object.fromEntries(new FormData(e.target)), t: Date.now() - t0 }); store.set(dk, ""); sent(); }) },
+    const f = h("form", { className: "sf", onsubmit: act(async e => { await api("drop/" + p.pseudo, "POST", { ...Object.fromEntries(new FormData(e.target)), t: Date.now() - t0 }); PAGES.logSent(p.pseudo, text.value); store.set(dk, ""); sent(); }) },
       sticker(HEAD, p.prompt || QUESTION), ideas, text, hp, count, h("button", { className: "pillbtn pri" }, ico(ICONS.send), "Envoyer"), h("p", { className: "note" }, ico(ICONS.lock), "Anonyme, sans inscription"));
     box.append(h("div", { className: "phead" }, av(p), h("div", {}, h("b", {}, "@" + p.pseudo), h("span", {}, "Reçoit tes messages anonymes"))), p.open ? f : h("p", { className: "pad muted" }, "Cette boîte est fermée."));
-    return [box, blk("Toi aussi", lst(lrow(ICONS.link, "Créer mon lien", "Gratuit, en 30 secondes", "/age"), lrow(ICONS.shield, "Règles et confidentialité", null, "/confidentialite")))];
+    return [box, blk("Toi aussi", lst(lrow(ICONS.right, "Voir son profil", null, "/@" + p.pseudo + "/profil"), lrow(ICONS.link, "Créer mon lien", "Gratuit, en 30 secondes", "/age"), lrow(ICONS.shield, "Règles et confidentialité", null, "/confidentialite")))];
+  },
+
+  tuto() {
+    const u = cfg.user, mandatory = tutoTodo();
+    let i = 0, copied = !mandatory;
+    const stage = h("div", { className: "tstage" }), dots = h("div", { className: "tdots", ariaHidden: "true" }), hint = h("p", { className: "hint" });
+    const next = h("button", { type: "button", className: "white" }), prev = h("button", { type: "button", className: "ghost" }, "Retour");
+    const copyIt = async () => { copied = true; sync(); await copy(myUrl()); };
+    const SL = [
+      () => [heroArt("tu"), h("h1", {}, "Bienvenue, @" + u.pseudo), h("p", {}, "Voici comment MistDrop fonctionne, en quatre étapes rapides. Commence par choisir ton apparence."), themePicker()],
+      () => [h("span", { className: "tart" }, ico(ICONS.link)), h("h1", {}, "Voici ton lien"),
+        h("p", {}, "Chaque personne qui l’ouvre peut t’écrire sans donner son nom. Seul toi lis les messages."),
+        h("div", { className: "linkbox" }, h("button", { type: "button", className: "lk-url", ariaLabel: "Copier mon lien", onclick: act(copyIt) }, h("span", {}, myUrl().replace(/^https?:\/\//, "")), ico(ICONS.copy)), pbtn("Copier mon lien", copyIt, "pri", ICONS.copy))],
+      () => [h("span", { className: "tart" }, ico(ICONS.pin)), h("h1", {}, "Copie, colle, épingle"), h("p", {}, "Mets ton lien là où tes amis te suivent."),
+        h("div", { className: "netrow" }, ...["instagram", "snapchat", "tiktok", "whatsapp", "x", "telegram"].map(k => h("span", { className: "netb", title: chan(k).name }, netIco(k)))),
+        h("ol", { className: "steps" }, h("li", {}, "Copie ton lien avec le bouton « + » ou depuis l’accueil"), h("li", {}, "Colle-le dans ta bio, ou en sticker dans ta story"), h("li", {}, "Sur X, épingle le post pour qu’il reste en haut de ton profil")),
+        pbtn("Voir le guide pas à pas", () => openShare(pf(), null, { guide: "bio" }), "soft", ICONS.help)],
+      () => [h("span", { className: "tart" }, ico(ICONS.inbox)), h("h1", {}, "Lis, réponds, garde le contrôle"),
+        h("p", {}, "Les messages arrivent dans ta Boîte. Réponds en story, bloque des mots ou signale un message quand tu veux."),
+        pushOK() && cfg.vapid && Notification.permission === "default" ? pbtn("Être prévenu des nouveaux messages", async () => { store.set("alerts", "1"); await pushOn(); pushFor = u.pseudo; toast("Alertes activées"); }, "soft", ICONS.bell) : null],
+    ];
+    function sync() {
+      dots.replaceChildren(...SL.map((_, j) => h("i", { className: j === i ? "on" : "" })));
+      prev.hidden = i === 0;
+      next.textContent = i === SL.length - 1 ? "Commencer" : "Continuer";
+      next.disabled = i === 1 && !copied;
+      hint.textContent = next.disabled ? "Copie ton lien pour continuer." : "";
+    }
+    const paint = () => { stage.replaceChildren(...SL[i]().filter(Boolean)); stage.style.animation = "none"; void stage.offsetWidth; stage.style.animation = ""; sync(); };
+    next.onclick = act(async () => {
+      if (i < SL.length - 1) { i++; paint(); return; }
+      store.set("tuto:" + u.pseudo, "done"); toast("C’est parti !"); await go("/accueil");
+    });
+    prev.onclick = () => { if (i) { i--; paint(); } };
+    paint();
+    return screen("tuto", h("div", { className: "thead" }, mandatory ? null : back(), dots), stage, h("div", { className: "bot" }, hint, next, prev));
   },
 
   perso() { return [head("Ma story", "Crée ta story avec les couleurs que tu veux"), studio()]; },
@@ -1035,13 +1183,15 @@ const views = {
     const tel = (n, sub) => h("a", { href: "tel:" + n, className: "srow" }, SI(ICONS.phone), h("span", { className: "sl" }, n, h("small", {}, sub)), ico(ICONS.right, "chev"));
     return [head("Aide", "Les réponses à tes questions"),
       blk("Questions fréquentes", lst(
-        q("Comment recevoir des messages ?", "Touche « Partager mon lien » sur l’accueil, puis choisis ton réseau : l’image de ta carte avec ton lien est créée pour ta story."),
+        q("Comment recevoir des messages ?", "Copie ton lien depuis l’accueil ou le bouton « + », puis colle-le dans ta bio ou ta story. Tu peux aussi envoyer l’image de ta carte directement."),
+        q("Comment épingler mon lien ?", "Touche « + », puis « Épingler dans ma bio » : un guide pas à pas t’explique quoi faire sur Instagram, TikTok, WhatsApp, X, Snapchat et Telegram."),
         q("Mes amis voient-ils qui je suis ?", "Oui pour ton pseudo, c’est ton lien. En revanche, l’expéditeur reste anonyme envers toi."),
         q("Comment changer ma question ?", "Accueil, carte « Ta question » : écris la tienne ou choisis une idée."),
+        q("Comment revoir le tutoriel ?", "Réglages, section « Plus » : « Revoir le tutoriel »."),
         q("Comment bloquer quelqu’un ?", "Ouvre le message dans ta boîte puis « Signaler et bloquer l’expéditeur »."),
         q("Pourquoi un ami ne peut pas m’écrire ?", "Ta boîte est peut-être fermée, le message contient un mot bloqué, ou il a envoyé trop de messages d’un coup (5 par tranche de 5 minutes)."),
         q("Combien de temps sont gardés mes messages ?", "1 an maximum. Tu peux aussi les supprimer ou exporter tes données dans les réglages."),
-        q("Comment changer le thème ?", "Réglages, section « Apparence » : Auto, Clair ou Sombre."),
+        q("Comment changer le thème ?", "Touche le soleil ou la lune en haut de l’écran, ou va dans Réglages, section « Apparence » : Clair, Sombre ou Auto."),
         q("Comment supprimer mon compte ?", "Réglages, section « Compte » : « Supprimer mon compte »."))),
       blk("En cas de danger", lst(tel("17", "Police secours"), tel("112", "Urgence européenne"), tel("3018", "Harcèlement en ligne"))),
       blk(null, lst(lrow(ICONS.shield, "Confidentialité et règles", null, "/confidentialite")))];
@@ -1080,7 +1230,7 @@ function gate() {
   const wait = () => {
     if (!window.turnstile) return ++tries > 100 ? (msg.textContent = "Le CAPTCHA n’a pas pu se charger (bloqueur de pub ?). Recharge la page.") : setTimeout(wait, 100);
     id = turnstile.render(box, {
-      sitekey: cfg.siteKey, theme: "dark",
+      sitekey: cfg.siteKey, theme: "auto",
       callback: async token => {
         try {
           msg.textContent = "Vérification…";
@@ -1101,7 +1251,7 @@ function captchaBox() {
   const wait = () => {
     if (id !== undefined) return;
     if (!window.turnstile || !box.isConnected) return ++tries > 150 ? (box.textContent = "Le CAPTCHA n’a pas pu se charger (bloqueur de pub ?). Recharge la page.") : setTimeout(wait, 100);
-    id = turnstile.render(box, { sitekey: cfg.siteKey, theme: "dark", "timeout-callback": () => turnstile.reset(id), "expired-callback": () => turnstile.reset(id) });
+    id = turnstile.render(box, { sitekey: cfg.siteKey, theme: "auto", "timeout-callback": () => turnstile.reset(id), "expired-callback": () => turnstile.reset(id) });
   };
   setTimeout(wait, 50);
   return {
@@ -1140,7 +1290,7 @@ function unavailableProfile(pseudo, status) {
       cfg?.user ? link("Retour à l’accueil", "/accueil", "ghost") : link("J’ai déjà un compte", "/connexion", "ghost")));
 }
 
-const FLAME = '<svg viewBox="0 0 120 140" aria-hidden="true"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0abfc"/><stop offset=".55" stop-color="#c026d3"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs><path fill="url(#fg)" d="M58 4c6 26 46 46 46 84 0 28-20 48-45 48S14 117 14 90c0-18 9-32 20-42 1 13 7 20 14 22C40 44 46 22 58 4z"/><path fill="#fae8ff" opacity=".85" d="M60 68c4 16 22 24 22 44 0 13-10 21-22 21s-22-8-22-21c0-12 8-18 12-27 2 7 5 10 9 11-3-10-2-19 1-28z"/></svg>';
+const FLAME = '<svg viewBox="0 0 120 140" aria-hidden="true"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#c4c4ca"/><stop offset="1" stop-color="#5a5a60"/></linearGradient></defs><path fill="url(#fg)" d="M58 4c6 26 46 46 46 84 0 28-20 48-45 48S14 117 14 90c0-18 9-32 20-42 1 13 7 20 14 22C40 44 46 22 58 4z"/><path fill="#ffffff" opacity=".85" d="M60 68c4 16 22 24 22 44 0 13-10 21-22 21s-22-8-22-21c0-12 8-18 12-27 2 7 5 10 9 11-3-10-2-19 1-28z"/></svg>';
 function showStreak() {
   const n = touchStreak(), done = (n - 1) % 7 + 1, first = n - done;
   store.set("seenStreak", new Date().toDateString());
@@ -1162,13 +1312,12 @@ const swap = fn => {
 };
 let navTok = 0;
 const go = async path => { history.pushState(null, "", path); await start(); };
-const AUTHED = ["accueil", "boite", "classement", "reglages", "perso"], LEGACY = ["jouer", "messages", "amis", "groupes", "groupe", "profil"];
+const AUTHED = ["accueil", "boite", "classement", "reglages", "perso", "moi"], LEGACY = ["jouer", "messages", "amis", "groupes", "groupe", "profil"];
 
 let shownPath = "";
 async function start() {
   try {
     if (!cfg) cfg = await api("config");
-    if (!cfg.human) return swap(gate);
     noteUnread(cfg); if (cfg.user) { liveInit(); setTimeout(askAlerts, 900); api("inbox").catch(() => { }); if (pushFor !== cfg.user.pseudo) { pushFor = cfg.user.pseudo; pushSync(); } }
     const first = !launched; launched = true;
     store.set("ob", cfg.user ? "" : JSON.stringify({ m: ob.m, y: ob.y, ageOk: ob.ageOk, plat: ob.plat, pseudo: ob.pseudo }));
@@ -1182,24 +1331,27 @@ async function start() {
     const authed = AUTHED.includes(s0), steps = ["age", "plateforme", "pseudo", "motdepasse", "connexion", "inscription", "recuperation"].includes(s0);
     const subShell = !!cfg.user && ["credits", "dons", "aide", "confidentialite", "telecharger"].includes(s0);
     if (authed && !cfg.user) return go("/connexion");
+    if (s0 === "tutoriel" && !cfg.user) return go("/connexion");
+    if (cfg.user && s0 !== "tutoriel" && tutoTodo() && (authed || s0 === "")) return go("/tutoriel");
     if (cfg.user && steps) return go("/accueil");
     if (s0 === "inscription") return go("/age");
     if (inApp && s0 === "telecharger") return go("/accueil");
     if ((s0 === "plateforme" || s0 === "pseudo") && !ob.ageOk) return go("/age");
     if (s0 === "motdepasse" && !/^[a-z0-9_]{3,20}$/.test(ob.pseudo)) return go("/pseudo");
 
-    const V = p.startsWith("/@") ? () => views.profile(decodeURIComponent(p.slice(2)))
-      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, recuperation: views.recover, accueil: views.accueil, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), classement: views.classement, reglages: views.settings, perso: views.perso, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits }[s0] || views.splash;
+    const V = p.startsWith("/@") && seg[1] === "profil" ? () => PAGES.membre(seg[0].slice(1)) : p.startsWith("/@") ? () => views.profile(decodeURIComponent(p.slice(2)))
+      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, recuperation: views.recover, moi: PAGES.moi, accueil: views.accueil, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), classement: views.classement, reglages: views.settings, perso: views.perso, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits, tutoriel: views.tuto }[s0] || views.splash;
     const tok = ++navTok, slow = setTimeout(() => app.classList.add("loading"), 140);
     let view; try { view = await V(); } finally { clearTimeout(slow); app.classList.remove("loading"); }
     if (tok !== navTok) return;
     const list = (Array.isArray(view) ? view : [view]).filter(Boolean);
     const same = shownPath === p, y = scrollY; shownPath = p;
     (same ? fn => fn() : swap)(() => {
-      const shell = authed || subShell;
+      closePlus(); const shell = authed || subShell;
       syncNav(shell && !(s0 === "boite" && seg[1]));
-      document.body.classList.toggle("app", shell); document.body.classList.toggle("step", steps);
-      $("#nav").replaceChildren(...(cfg.user ? [] : [link("Connexion", "/connexion", "btn")]));
+      document.body.classList.toggle("app", shell); document.body.classList.toggle("step", steps || s0 === "tutoriel");
+      $("#nav").replaceChildren(themeBtn(), ...(cfg.user ? [] : [link("Connexion", "/connexion", "btn")]));
+      PAGES.top(shell, p.startsWith("/@") ? "membre" : s0);
       app.className = shell ? "appmain" : p.startsWith("/@") ? "narrow" : "page"; app.dataset.v = p.startsWith("/@") ? "profile" : s0 || "splash";
       app.replaceChildren(...list); scrollTo({ top: restoreY ?? (same ? y : 0), behavior: "instant" }); restoreY = null; saveState();
       if (s0 === "accueil" && !$(".streak") && store.get("seenStreak") !== new Date().toDateString()) showStreak();
