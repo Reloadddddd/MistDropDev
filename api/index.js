@@ -44,6 +44,18 @@ async function limit(key, max, seconds) {
   if (row.n > max) throw new Fail("Trop de tentatives. Réessaie plus tard.", 429);
 }
 
+/* styles de story : seules les clés connues, au bon format, sont gardées */
+const cleanStyle = d => {
+  const out = {}, o = d && typeof d === "object" ? d : {};
+  for (const k of ["bg1", "bg2", "card", "band", "headInk", "ink", "foot", "decoColor"]) if (/^#[0-9a-f]{6}$/i.test(o[k])) out[k] = o[k];
+  for (const [k, min, max] of [["angle", 0, 360], ["size", 60, 150], ["radius", 0, 100], ["alpha", 30, 100], ["y", -300, 80]]) if (Number.isFinite(o[k])) out[k] = Math.min(max, Math.max(min, Math.round(o[k])));
+  for (const k of ["pattern", "font", "deco"]) if (typeof o[k] === "string" && /^[a-z]{0,10}$/.test(o[k])) out[k] = o[k];
+  if (typeof o.title === "string") out.title = o.title.slice(0, 40);
+  if (typeof o.logo === "boolean") out.logo = o.logo;
+  return out;
+};
+const stylesOf = async uid => (await query("SELECT name,data,at FROM styles WHERE uid=$1 ORDER BY at DESC", uid).all()).map(r => ({ name: r.name, at: r.at, data: JSON.parse(r.data) }));
+
 /* ───────── routeur ───────── */
 async function api(req, env, path) {
   const method = req.method, jar = parseCookies(req.headers.get("Cookie") || "");
@@ -176,11 +188,22 @@ async function api(req, env, path) {
     ]);
     return logout();
   }
-  if (path === "export") return json({ pseudo: user.pseudo, messages: await query("SELECT text,at FROM msgs WHERE uid=$1", user.id).all() });
+  if (path === "styles") {
+    if (method === "GET") return json(await stylesOf(user.id));
+    const name = str(body.name, 0, 30);                              // nom vide = style en cours
+    if (method === "DELETE") await query("DELETE FROM styles WHERE uid=$1 AND name=$2", user.id, name).run();
+    else {
+      const n = await query("SELECT COUNT(*) n FROM styles WHERE uid=$1 AND name<>'' AND name<>$2", user.id, name).one();
+      if (name && +n.n >= 12) throw new Fail("12 presets maximum.");
+      await query("INSERT INTO styles(uid,name,data,at) VALUES($1,$2,$3,$4) ON CONFLICT(uid,name) DO UPDATE SET data=$3, at=$4", user.id, name, JSON.stringify(cleanStyle(body.data)), now()).run();
+    }
+    return json({ ok: 1 });
+  }
+  if (path === "export") return json({ styles: await stylesOf(user.id), pseudo: user.pseudo, messages: await query("SELECT text,at FROM msgs WHERE uid=$1", user.id).all() });
   if (path === "account" && method === "DELETE") {
     await limit("del" + user.id, 5, 900);
     if (await pbkdf(str(body.password, 10, 128), user.salt) !== user.hash) throw new Fail("Mot de passe incorrect.");
-    await batch([...["msgs", "blocks", "reports", "sessions"].map(t => query(`DELETE FROM ${t} WHERE uid=$1`, user.id)), query("DELETE FROM users WHERE id=$1", user.id)]);
+    await batch([...["msgs", "blocks", "reports", "sessions", "styles"].map(t => query(`DELETE FROM ${t} WHERE uid=$1`, user.id)), query("DELETE FROM users WHERE id=$1", user.id)]);
     return logout();
   }
   throw new Fail("Introuvable", 404);

@@ -1,6 +1,14 @@
 {
-  "v": "2026.12.13-12",
+  "v": "2026.12.13-14",
   "releases": [
+    {
+      "v": "2026.12.13-14",
+      "notes": ["Studio Personnalisé refait : aperçu instantané, onglets et presets enregistrés sur ton compte"]
+    },
+    {
+      "v": "2026.12.13-13",
+      "notes": ["Navigation et défilement plus fluides"]
+    },
     {
       "v": "2026.12.13-12",
       "notes": ["Nouveau style violet et nouvelles icônes", "Écran de série avec la flamme", "Menu visible sur Soutenir et Aide, Réglages tout à droite"]

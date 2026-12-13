@@ -255,6 +255,11 @@ async function api(path, method = "GET", body) {
   if (method === "GET" && path === "inbox") {                       // boîte : réutilisée 10 s, jamais chargée deux fois en même temps
     const c = cache.get(path);
     if (c && Date.now() - c.t < 10000) return c.p;
+    if (c && Date.now() - c.t < 60000) {
+      c.t = Date.now();
+      rawApi(path).then(d => { if (cache.get(path) === c) c.p = Promise.resolve(d); }).catch(() => { });
+      return c.p;
+    }
     const p = rawApi(path); cache.set(path, { t: Date.now(), p }); p.catch(() => cache.delete(path)); return p;
   }
   const d = await rawApi(path, method, body);
@@ -338,7 +343,8 @@ function paintBg(x, W, H, T, color) {
 }
 
 /* Carte : { head, body, color, url, fmt, sty, link } → PNG (story 1080×1920 ou carré 1080×1080) */
-async function storyBlob({ head, body, color, url, fmt = shareOpt("fmt"), sty = shareOpt("sty"), link = shareOpt("link") === "1" }) {
+const storyBlob = async o => { const c = await storyCanvas(o); return new Promise(r => c.toBlob(r, "image/png")); };
+async function storyCanvas({ scale = 1, head, body, color, url, fmt = shareOpt("fmt"), sty = shareOpt("sty"), link = shareOpt("link") === "1" }) {
   const [logo] = await Promise.all([logoReady, document.fonts.load('700 80px Inter'), document.fonts.load('500 40px Inter')]);
   const F = IMG_FORMATS[fmt] || IMG_FORMATS.story, T = IMG_THEMES[sty] || IMG_THEMES.night, sq = F === IMG_FORMATS.square, W = F.w, HH = F.h;
   const L = sq ? { x: 110, y: 100, w: 860, h: 600, band: 160, pill: 770, logo: 930, name: 1038, k: .85, ls: 72 }
@@ -348,10 +354,11 @@ async function storyBlob({ head, body, color, url, fmt = shareOpt("fmt"), sty = 
   const FONT = P ? (FONTS[P.font] || FONTS.sans)[1] : SANS;
   if (P && !sq) L.y += P.y;
   if (mine) { color = P.band; head = P.title.trim() || head; }
-  const c = h("canvas", { width: W, height: HH }), x = c.getContext("2d");
+  const c = h("canvas", { width: W * scale, height: HH * scale }), x = c.getContext("2d");
+  x.scale(scale, scale);
   if (P) await paintCustom(x, W, HH, P); else paintBg(x, W, HH, T, color);
 
-  x.save(); x.shadowColor = "rgba(0,0,0,.28)"; x.shadowBlur = 70; x.shadowOffsetY = 24;
+  x.save(); x.shadowColor = "rgba(0,0,0,.28)"; x.shadowBlur = 70 * scale; x.shadowOffsetY = 24 * scale;
   x.globalAlpha = P ? P.alpha / 100 : 1; x.fillStyle = P ? P.card : "#fbfaff"; x.beginPath(); x.roundRect(L.x, L.y, L.w, L.h, rad); x.fill(); x.restore();
   x.save(); x.beginPath(); x.roundRect(L.x, L.y, L.w, L.h, rad); x.clip(); x.fillStyle = color; x.fillRect(L.x, L.y, L.w, L.band); x.restore();
 
@@ -378,14 +385,21 @@ async function storyBlob({ head, body, color, url, fmt = shareOpt("fmt"), sty = 
   }
   if (logo && (!P || P.logo)) { x.save(); x.beginPath(); x.roundRect((W - L.ls) / 2, L.logo, L.ls, L.ls, L.ls * .27); x.clip(); x.drawImage(logo, (W - L.ls) / 2, L.logo, L.ls, L.ls); x.restore(); }
   x.fillStyle = P ? P.foot : T.foot; x.font = "500 " + (sq ? 34 : 38) + "px " + SANS; x.fillText("MistDrop", W / 2, L.name);
-  return new Promise(r => c.toBlob(r, "image/png"));
+  return c;
 }
 
 /* ───────── Personnalisé : studio de story ───────── */
 const CUSTOM_DEF = { bg1: "#2a1752", bg2: "#ff7a3d", angle: 160, pattern: "none", card: "#fbfaff", band: "#d8c9ff", headInk: "#1a1626", ink: "#1a1626", foot: "#ffffff", title: "", font: "sans", size: 100, radius: 56, alpha: 100, y: 0, logo: true, deco: "", decoColor: "#ffffff" };
 const FONTS = { sans: ["Moderne", "Inter, system-ui, sans-serif"], serif: ["Élégante", "Georgia, serif"], fun: ["Fun", "'Comic Sans MS', 'Chalkboard SE', cursive"], mono: ["Machine", "'Courier New', monospace"], bold: ["Impact", "Impact, 'Arial Black', sans-serif"] };
 const custom = () => { try { return { ...CUSTOM_DEF, ...JSON.parse(store.get("custom") || "{}") }; } catch { return { ...CUSTOM_DEF }; } };
-const loadImg = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+const imgs = new Map();                                              // chaque image n'est décodée qu'une fois
+const loadImg = src => {
+  if (!imgs.has(src)) {
+    if (imgs.size > 30) imgs.clear();
+    imgs.set(src, new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; }));
+  }
+  return imgs.get(src);
+};
 let photo = store.get("photo") || "";
 
 async function paintCustom(x, W, H, P) {
@@ -395,7 +409,7 @@ async function paintCustom(x, W, H, P) {
   const img = photo && await loadImg(photo);
   if (img) { const k = Math.max(W / img.width, H / img.height); x.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k); }
   x.fillStyle = x.strokeStyle = "rgba(255,255,255,.16)"; x.lineWidth = 18;
-  if (P.pattern === "dots") for (let i = 40; i < W; i += 90) for (let j = 40; j < H; j += 90) { x.beginPath(); x.arc(i, j, 9, 0, 7); x.fill(); }
+  if (P.pattern === "dots") { x.beginPath(); for (let i = 40; i < W; i += 90) for (let j = 40; j < H; j += 90) { x.moveTo(i + 9, j); x.arc(i, j, 9, 0, 7); } x.fill(); }
   if (P.pattern === "lines") for (let i = -H; i < W; i += 90) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + H, H); x.stroke(); }
   if (P.pattern === "rings") for (let r = 120; r < H; r += 140) { x.beginPath(); x.arc(W / 2, H / 2, r, 0, 7); x.stroke(); }
   if (ICONS[P.deco]) {
@@ -412,40 +426,74 @@ const shrink = async file => {
   c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", .82);
 };
 
+const PRESETS = [["Aurore", "#2a1752", "#ff7a3d", "#d8c9ff"], ["Violet", "#12051f", "#a21caf", "#f0abfc"], ["Océan", "#03254c", "#2ec4e6", "#bfe3ff"], ["Bonbon", "#ff5c93", "#ffc4d9", "#ffe2a8"], ["Forêt", "#0b3d2e", "#7bd88f", "#c0f0d8"], ["Nuit", "#050507", "#2b2742", "#8b5cf6"], ["Feu", "#7a0c0c", "#ffb000", "#ffe2a8"], ["Mono", "#000000", "#555560", "#ffffff"]];
+
 function studio() {
-  let P = custom(), tk = 0, timer, last = "";
-  const img = h("img", { className: "st-img", alt: "Aperçu de ta story" }), controls = h("div", { className: "st-ctl" });
+  let P = custom(), tab = "presets", mine = [], busy = false, dirty = false, saveT;
+  const view = h("canvas", { className: "s2-view", ariaLabel: "Aperçu de ta story" }), panel = h("div", { className: "s2-panel card" }), tabs = h("div", { className: "s2-tabs", role: "tablist" });
   const data = () => ({ head: HEAD, body: qText(), color: P.band });
-  const build = () => storyBlob({ ...data(), url: myUrl().replace(/^https?:\/\//, ""), sty: "custom" });
-  const render = () => { clearTimeout(timer); timer = setTimeout(async () => { const k = ++tk, b = await build(); if (k !== tk) return; if (last) URL.revokeObjectURL(last); img.src = last = URL.createObjectURL(b); }, 120); };
-  const set = (o, redraw) => { Object.assign(P, o); store.set("custom", JSON.stringify(P)); setOpt("sty", "custom"); if (redraw) draw(); render(); };
-  const color = (k, label) => h("label", { className: "st-color" }, h("input", { type: "color", value: P[k], oninput: e => set({ [k]: e.target.value }) }), label);
-  const range = (k, label, min, max) => h("label", { className: "st-range" }, label, h("input", { type: "range", min, max, value: P[k], oninput: e => set({ [k]: +e.target.value }) }));
-  const chips = (k, list) => h("div", { className: "chips wrap" }, ...list.map(([v, l, icon]) => h("button", { type: "button", className: "chip" + (P[k] === v ? " on" : ""), onclick: () => set({ [k]: v }, true) }, icon ? ico(ICONS[icon]) : null, l)));
-  const panel = (t, ...k) => h("section", { className: "card st-panel" }, h("h2", { className: "gt" }, t), ...k);
-  const THEMES = [["Aurore", "#2a1752", "#ff7a3d", "#d8c9ff"], ["Océan", "#03254c", "#2ec4e6", "#bfe3ff"], ["Bonbon", "#ff5c93", "#ffc4d9", "#ffe2a8"], ["Forêt", "#0b3d2e", "#7bd88f", "#c0f0d8"], ["Nuit", "#050507", "#2b2742", "#8b5cf6"], ["Feu", "#7a0c0c", "#ffb000", "#ffe2a8"]];
-  const rnd = () => "#" + Math.floor(Math.random() * 16777216).toString(16).padStart(6, "0");
+  const opts = () => ({ ...data(), url: myUrl().replace(/^https?:\/\//, ""), sty: "custom" });
+  // aperçu dessiné directement à petite taille : pas d'encodage PNG à chaque réglage
+  const paint = async () => {
+    if (busy) { dirty = true; return; }
+    busy = true;
+    try {
+      do { dirty = false; const c = await storyCanvas({ ...opts(), scale: .4 }); view.width = c.width; view.height = c.height; view.getContext("2d").drawImage(c, 0, 0); } while (dirty);
+    } finally { busy = false; }
+  };
+  const keep = () => { store.set("custom", JSON.stringify(P)); setOpt("sty", "custom"); };
+  const set = o => {
+    Object.assign(P, o); keep(); store.set("customAt", String(Date.now())); requestAnimationFrame(paint);
+    clearTimeout(saveT); saveT = setTimeout(() => rawApi("styles", "POST", { name: "", data: P }).catch(() => { }), 1200);
+  };
+  const color = (k, label) => h("label", { className: "s2-color" }, h("input", { type: "color", value: P[k], oninput: e => set({ [k]: e.target.value }) }), label);
+  const range = (k, label, min, max) => h("label", { className: "s2-range" }, label, h("input", { type: "range", min, max, value: P[k], oninput: e => set({ [k]: +e.target.value }) }));
+  const chip = (label, on, fn, icon) => h("button", { type: "button", className: "chip" + (on ? " on" : ""), onclick: act(fn) }, icon ? ico(ICONS[icon]) : null, label);
+  const chips = (k, list) => h("div", { className: "chips wrap" }, ...list.map(([v, l, icon]) => chip(l, P[k] === v, () => { set({ [k]: v }); draw(); }, icon)));
+  const swatch = (name, o, del) => {
+    const dot = h("i"); dot.style.background = `linear-gradient(160deg, ${o.bg1}, ${o.bg2})`;
+    const band = h("b"); band.style.background = o.band; dot.append(band);
+    return h("div", { className: "s2-pre" }, h("button", { type: "button", onclick: () => { set({ ...o }); draw(); } }, dot, h("span", {}, name)),
+      del ? h("button", { type: "button", className: "s2-del", ariaLabel: "Supprimer " + name, onclick: act(del) }, ico(ICONS.x)) : null);
+  };
+  const reload = async () => { mine = (await rawApi("styles")).filter(s => s.name); draw(); };
+  const PANES = {
+    presets: () => {
+      const name = h("input", { maxLength: 30, placeholder: "Nom de ton preset", ariaLabel: "Nom du preset" });
+      return [h("h3", {}, "Mes presets"), mine.length ? h("div", { className: "s2-grid" }, ...mine.map(s => swatch(s.name, s.data, async () => { await api("styles", "DELETE", { name: s.name }); await reload(); }))) : h("p", { className: "muted" }, "Règle ta story, donne-lui un nom et enregistre-la."),
+        h("div", { className: "s2-save" }, name, pbtn("Enregistrer", async () => { const n = name.value.trim(); if (!n) throw new Error("Donne un nom au preset."); await api("styles", "POST", { name: n, data: P }); toast("Preset enregistré"); await reload(); }, "pri", ICONS.check)),
+        h("h3", {}, "Modèles"), h("div", { className: "s2-grid" }, ...PRESETS.map(([n, bg1, bg2, band]) => swatch(n, { ...CUSTOM_DEF, bg1, bg2, band })))];
+    },
+    colors: () => [h("div", { className: "s2-colors" }, color("bg1", "Fond 1"), color("bg2", "Fond 2"), color("band", "Bandeau"), color("headInk", "Titre"), color("card", "Carte"), color("ink", "Question"), color("foot", "Bas"), color("decoColor", "Icônes"))],
+    bg: () => {
+      const file = h("input", { type: "file", accept: "image/*", hidden: true, onchange: act(async e => { if (!e.target.files[0]) return; photo = await shrink(e.target.files[0]); store.set("photo", photo); set({}); draw(); }) });
+      return [range("angle", "Angle du dégradé", 0, 360), chips("pattern", [["none", "Uni"], ["dots", "Points"], ["lines", "Rayures"], ["rings", "Cercles"]]), file,
+        pbtn("Mettre ma photo", () => file.click(), "soft", ICONS.image),
+        photo ? pbtn("Retirer la photo", () => { photo = ""; store.set("photo", ""); set({}); draw(); }, "soft", ICONS.trash) : null,
+        h("p", { className: "muted" }, "La photo reste sur cet appareil.")];
+    },
+    text: () => [h("input", { maxLength: 40, value: P.title, placeholder: "Titre : " + HEAD, ariaLabel: "Titre du bandeau", oninput: e => set({ title: e.target.value }) }), chips("font", Object.entries(FONTS).map(([k, v]) => [k, v[0]])), range("size", "Taille de la question", 60, 150)],
+    shape: () => [range("radius", "Arrondi", 0, 100), range("alpha", "Opacité de la carte", 30, 100), range("y", "Hauteur de la carte (Story)", -300, 80), chips("logo", [[true, "Avec logo"], [false, "Sans logo"]]),
+      h("div", { className: "chips wrap" }, ...Object.entries(IMG_FORMATS).map(([k, v]) => chip(v.name, shareOpt("fmt") === k, () => { setOpt("fmt", k); set({}); draw(); })))],
+    icons: () => [chips("deco", [["", "Aucune"], ["heart", "Cœurs", "heart"], ["star", "Étoiles", "star"], ["flame", "Flammes", "flame"], ["chat", "Bulles", "chat"], ["mail", "Lettres", "mail"], ["lock", "Secrets", "lock"]])],
+  };
+  const TABS = [["presets", "Presets", "star"], ["colors", "Couleurs", "palette"], ["bg", "Fond", "image"], ["text", "Texte", "text"], ["shape", "Carte", "set"], ["icons", "Icônes", "heart"]];
   function draw() {
-    const file = h("input", { type: "file", accept: "image/*", hidden: true, onchange: act(async e => { if (!e.target.files[0]) return; photo = await shrink(e.target.files[0]); store.set("photo", photo); set({}, true); }) });
-    controls.replaceChildren(
-      panel("Thèmes", h("div", { className: "chips wrap" }, ...THEMES.map(([n, a, b, c]) => h("button", { type: "button", className: "chip", onclick: () => set({ bg1: a, bg2: b, band: c }, true) }, n))),
-        pbtn("Couleurs au hasard", () => set({ bg1: rnd(), bg2: rnd(), band: rnd(), headInk: "#ffffff" }, true), "soft", ICONS.dice)),
-      panel("Couleurs", h("div", { className: "st-colors" }, color("bg1", "Fond 1"), color("bg2", "Fond 2"), color("band", "Bandeau"), color("headInk", "Titre"), color("card", "Carte"), color("ink", "Question"), color("foot", "Texte du bas"), color("decoColor", "Icônes"))),
-      panel("Fond", range("angle", "Angle du dégradé", 0, 360), chips("pattern", [["none", "Uni"], ["dots", "Points"], ["lines", "Rayures"], ["rings", "Cercles"]]), file,
-        pbtn("Mettre ma photo en fond", () => file.click(), "soft", ICONS.image),
-        photo ? pbtn("Retirer la photo", () => { photo = ""; store.set("photo", ""); set({}, true); }, "soft", ICONS.trash) : null),
-      panel("Texte", h("input", { maxLength: 40, value: P.title, placeholder: "Titre du bandeau : " + HEAD, ariaLabel: "Titre du bandeau", oninput: e => set({ title: e.target.value }) }),
-        chips("font", Object.entries(FONTS).map(([k, v]) => [k, v[0]])), range("size", "Taille de la question", 60, 150)),
-      panel("Carte", range("radius", "Arrondi", 0, 100), range("alpha", "Opacité", 30, 100), range("y", "Position (format Story)", -300, 80), chips("logo", [[true, "Avec logo"], [false, "Sans logo"]])),
-      panel("Icônes décoratives", chips("deco", [["", "Aucune"], ["heart", "Cœurs", "heart"], ["star", "Étoiles", "star"], ["flame", "Flammes", "flame"], ["chat", "Bulles", "chat"], ["mail", "Lettres", "mail"], ["lock", "Secrets", "lock"]])),
-      panel("Format", h("div", { className: "chips wrap" }, ...Object.entries(IMG_FORMATS).map(([k, v]) => h("button", { type: "button", className: "chip" + (shareOpt("fmt") === k ? " on" : ""), onclick: () => { setOpt("fmt", k); set({}, true); } }, v.name))),
-        pbtn("Tout réinitialiser", () => { photo = ""; store.set("photo", ""); set(CUSTOM_DEF, true); }, "soft", ICONS.refresh)));
+    tabs.replaceChildren(...TABS.map(([k, l, i]) => h("button", { type: "button", role: "tab", ariaSelected: String(tab === k), className: tab === k ? "on" : "", onclick: () => { tab = k; draw(); } }, ico(ICONS[i]), l)));
+    panel.replaceChildren(...PANES[tab]().filter(Boolean));
   }
-  draw(); render();
-  const side = h("div", { className: "st-side" }, img,
-    pbtn("Partager ma story", () => { setOpt("sty", "custom"); return openShare(pf(), data()); }, "pri", ICONS.share),
-    pbtn("Enregistrer l’image", async () => download(await build()), "soft", ICONS.down));
-  return h("div", { className: "studio" }, side, controls);
+  keep(); draw(); requestAnimationFrame(paint);
+  // synchro : le style le plus récent gagne (compte ↔ appareil)
+  rawApi("styles").then(list => {
+    mine = list.filter(s => s.name);
+    const cur = list.find(s => !s.name);
+    if (cur && cur.at * 1000 > +(store.get("customAt") || 0)) { P = { ...CUSTOM_DEF, ...cur.data }; keep(); paint(); }
+    draw();
+  }).catch(() => { });
+  const side = h("div", { className: "s2-side" }, view, h("div", { className: "s2-actions" },
+    pbtn("Partager", () => openShare(pf(), data()), "pri", ICONS.share),
+    pbtn("Enregistrer l’image", async () => download(await storyBlob(opts())), "soft", ICONS.down)));
+  return h("div", { className: "s2" }, side, h("div", { className: "s2-ctl" }, tabs, panel));
 }
 
 /* petit autocollant : juste le lien, à ajouter en sticker photo */
@@ -1180,6 +1228,7 @@ function showStreak() {
 const swap = fn => (document.startViewTransition && !reduced ? document.startViewTransition(fn) : fn());
 const go = async path => { history.pushState(null, "", path); await start(); };
 
+let shownPath = "";
 async function start() {
   try {
     if (!cfg) cfg = await api("config");                    // plus d'aller-retour réseau à chaque page
@@ -1204,13 +1253,14 @@ async function start() {
     const V = p.startsWith("/@") ? () => views.profile(decodeURIComponent(p.slice(2)))
       : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, jouer: views.play, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), reglages: views.settings, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits, perso: views.perso }[s0] || views.splash;
     const view = await V(), list = (Array.isArray(view) ? view : [view]).filter(Boolean);
-    swap(() => {
+    const same = shownPath === p, y = scrollY; shownPath = p;
+    (same ? fn => fn() : swap)(() => {
       const shell = authed || (!!cfg.user && ["credits", "dons", "aide", "confidentialite"].includes(s0));
       if (shell && !list.some(e => e.id === "dock-nav")) list.unshift(nav());            // Crédits garde le menu quand on est connecté
       document.body.classList.toggle("app", shell);
       $("#nav").replaceChildren(...(cfg.user ? [] : [link("Connexion", "/connexion", "btn")]));
       app.className = shell ? "appmain" : p.startsWith("/@") ? "narrow" : "page";
-      app.replaceChildren(...list); scrollTo({ top: restoreY || 0, behavior: "instant" }); restoreY = null; saveState();
+      app.replaceChildren(...list); scrollTo({ top: restoreY ?? (same ? y : 0), behavior: "instant" }); restoreY = null; saveState();
       if (s0 === "jouer" && !$(".streak") && store.get("seenStreak") !== new Date().toDateString()) showStreak();
     });
   } catch (e) {
