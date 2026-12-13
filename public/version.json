@@ -1,8 +1,8 @@
 {
-  "v": "2026.12.13-7",
+  "v": "2026.12.13-6",
   "releases": [
     {
-      "v": "2026.12.13-7",
+      "v": "2026.12.13-6",
       "notes": [
         "Partage direct en image dans Snapchat, Instagram, WhatsApp, X, TikTok et Telegram",
         "Ton lien est écrit sur l’image, copié et ajouté au texte envoyé",
@@ -14,8 +14,7 @@
         "Guide pour mettre le lien dans Instagram, Snapchat et TikTok",
         "Partage rapide et message de partage dans les réglages",
         "Mise à jour avec liste des nouveautés et relance",
-        "L’app reprend exactement là où tu t’étais arrêté",
-        "Popup de téléchargement supprimée"
+        "L’app reprend exactement là où tu t’étais arrêté"
       ]
     }
   ]

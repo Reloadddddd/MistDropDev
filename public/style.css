@@ -39,7 +39,7 @@ main.appmain{max-width:1080px;padding-bottom:calc(120px + env(safe-area-inset-bo
 .brand img{width:34px;height:34px;border-radius:10px}
 .bell{position:relative;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--line);text-decoration:none;transition:transform .35s var(--spring),background .25s}
 .bell:hover{background:var(--surf2)}.bell:active{transform:scale(.92)}
-.menu{view-transition-name:dock;position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);border-radius:14px 14px 0 0;background:color-mix(in srgb,var(--surf) 90%,transparent);border-top:1px solid var(--line);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4)}
+.menu{view-transition-name:dock;position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(6,1fr);padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);border-radius:14px 14px 0 0;background:color-mix(in srgb,var(--surf) 90%,transparent);border-top:1px solid var(--line);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4)}
 .ni{position:relative;height:52px;min-width:0;border-radius:12px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--mut);background:none;border:0;text-decoration:none;font-size:11px;font-weight:500;line-height:1;transition:color .25s var(--ease),transform .35s var(--spring)}
 .ni:hover{background:none;color:var(--ink)}.ni:active{transform:scale(.94)}
 .ni .ico{height:30px;align-items:center;justify-content:center}.ni .ico svg{width:24px;height:24px}

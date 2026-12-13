@@ -60,6 +60,7 @@ const ICONS = {
   messenger: '<path d="M12 3a9 9 0 0 0-9 9c0 2.5 1 4.7 2.7 6.2V21l2.7-1.5A9 9 0 1 0 12 3z"/><path d="M8 13l3-3.2 2 2L16 9"/>',
   facebook: '<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8.5a.5.5 0 0 1 .5-.5z"/>',
   text: '<path d="M5 6h14M5 12h14M5 18h9"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
 };
 
@@ -585,8 +586,8 @@ function activity(list) {
 }
 
 /* ───────── navigation (menu en haut) ───────── */
-const NAV = [["jouer", "/jouer", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["share", null, ICONS.share, "Partager"], ["fav", "/boite", ICONS.star, "Favoris"], ["set", "/reglages", ICONS.set, "Réglages"]];
-const navKey = () => { const s = location.pathname.split("/")[1]; return s === "jouer" ? "jouer" : s === "boite" ? (tab === "fav" ? "fav" : "boite") : s === "reglages" ? "set" : ""; };
+const NAV = [["jouer", "/jouer", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["share", null, ICONS.share, "Partager"], ["fav", "/boite", ICONS.star, "Favoris"], ["set", "/reglages", ICONS.set, "Réglages"], ["credits", "/credits", ICONS.user, "Crédits"]];
+const navKey = () => { const s = location.pathname.split("/")[1]; return s === "jouer" ? "jouer" : s === "boite" ? (tab === "fav" ? "fav" : "boite") : s === "reglages" ? "set" : s === "credits" ? "credits" : ""; };
 const nav = () => {
   const cur = navKey(), unread = cfg.user?.unread || 0;
   const badge = () => unread ? h("i", { className: "nb" }, unread > 9 ? "9+" : String(unread)) : null;
@@ -919,7 +920,8 @@ const views = {
         !inApp && rowLink(ICONS.down, "Télécharger l’app", "/telecharger"),
         rowLink(ICONS.heart, "Soutenir MistDrop", "/dons"),
         rowLink(ICONS.mail, "Aide", "/aide"),
-        rowLink(ICONS.shield, "Confidentialité et règles", "/confidentialite")),
+        rowLink(ICONS.shield, "Confidentialité et règles", "/confidentialite"),
+        rowLink(ICONS.user, "Crédits Créateur", "/credits")),
       ...group("Zone sensible", open(ICONS.trash, "Supprimer mon compte", null, delPanel)),
       h("p", { className: "hint ver" }, "MistDrop · Réseau 100 % français"))];
   },
@@ -990,6 +992,16 @@ const views = {
       h("p", { className: "hint" }, "Les dons sont facultatifs : tout reste gratuit pour tout le monde. Merci 💜")];
   },
 
+  credits() {
+    return [cfg.user && nav(), h("div", { className: "stack w760" },
+      head("Crédits Créateur", "La personne derrière MistDrop"),
+      h("div", { className: "card centered" }, mascot("big"), h("h3", {}, "Yony"), h("p", {}, "Créateur de MistDrop. J’ai tout fait tout seul\u00a0!")),
+      blk("Fait par Yony", lst(
+        info(ICONS.star, "Idée et design", "Yony"),
+        info(ICONS.phone, "Site et application", "Yony"),
+        info(ICONS.shield, "Serveur, base de données et sécurité", "Yony"))))];
+  },
+
   help() {
     const q = (a, b) => h("details", { className: "faq" }, h("summary", {}, a), h("p", {}, b));
     const tel = (n, sub) => h("a", { href: "tel:" + n, className: "srow" }, SI(ICONS.phone), h("span", { className: "sl" }, n, h("small", {}, sub)), ico(ICONS.right, "chev"));
@@ -1050,7 +1062,7 @@ function gate() {
           await start();
         } catch (x) { msg.textContent = x.message; turnstile.reset(id); }
       },
-      "error-callback": () => { msg.textContent = "Erreur du CAPTCHA. Recharge la page."; },
+      "error-callback": code => { msg.textContent = "Erreur du CAPTCHA (code " + code + ") sur " + location.hostname + ". Recharge la page."; },
       "timeout-callback": () => turnstile.reset(id),
     });
   };
@@ -1083,12 +1095,13 @@ async function start() {
     if (s0 === "motdepasse" && !/^[a-z0-9_]{3,20}$/.test(ob.pseudo)) return go("/pseudo");
 
     const V = p.startsWith("/@") ? () => views.profile(decodeURIComponent(p.slice(2)))
-      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, jouer: views.play, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), reglages: views.settings, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy }[s0] || views.splash;
+      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, jouer: views.play, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), reglages: views.settings, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits }[s0] || views.splash;
     const view = await V(), list = (Array.isArray(view) ? view : [view]).filter(Boolean);
     swap(() => {
-      document.body.classList.toggle("app", authed);
+      const shell = authed || (s0 === "credits" && !!cfg.user);            // Crédits garde le menu quand on est connecté
+      document.body.classList.toggle("app", shell);
       $("#nav").replaceChildren(...(cfg.user ? [] : [link("Connexion", "/connexion", "btn")]));
-      app.className = authed ? "appmain" : p.startsWith("/@") ? "narrow" : "page";
+      app.className = shell ? "appmain" : p.startsWith("/@") ? "narrow" : "page";
       app.replaceChildren(...list); scrollTo({ top: restoreY || 0, behavior: "instant" }); restoreY = null; saveState();
     });
   } catch (e) {
