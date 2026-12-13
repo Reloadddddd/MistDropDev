@@ -249,7 +249,8 @@ async function api(req, env, path) {
 async function handle(req) {
   const env = process.env, path = new URL(req.url, "http://x").searchParams.get("p") || "";
   try {
-    if (!env.APP_SECRET || !env.DATABASE_URL || !env.TURNSTILE_SECRET || !env.MSG_KEY) throw new Error("Variables d’environnement manquantes");
+    const missing = ["APP_SECRET", "DATABASE_URL", "TURNSTILE_SECRET"].filter(k => !env[k]);
+    if (missing.length) throw new Fail("Configuration manquante sur Vercel : " + missing.join(", "), 500);
     sql ||= neon(env.DATABASE_URL);
 
     if (path === "cron") {
@@ -265,7 +266,7 @@ async function handle(req) {
     return await api(req, env, path);
   } catch (e) {
     if (!e.status) console.error(e);
-    return json({ error: e.status ? e.message : "Erreur serveur" }, e.status || 500);
+    return json({ error: e.status || e.expose ? e.message : "Erreur serveur" }, e.status || 500);
   }
 }
 export const GET = handle, POST = handle, DELETE = handle;
