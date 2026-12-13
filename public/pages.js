@@ -8,8 +8,6 @@ const resize = (file, max, q) => new Promise((ok, ko) => {
   img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = img.width * k; c.height = img.height * k; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); ok(c.toDataURL("image/jpeg", q)); };
   img.onerror = () => ko(new Error("Image illisible")); img.src = URL.createObjectURL(file);
 });
-const folio = (items, del) => h("div", { className: "folio" }, ...items.map(i => h("article", { className: "card" }, i.image ? h("img", { src: i.image, alt: "" }) : null, h("b", {}, i.title), i.text ? h("p", {}, i.text) : null,
-  i.link ? h("a", { href: i.link, target: "_blank", rel: "noopener nofollow", download: "", className: "u" }, "Voir le lien") : null, del ? btn("Retirer", () => del(i.id), "pillbtn soft") : null)));
 const profileHead = p => h("section", { className: "card phero" }, avatar(p, "xl"), h("h2", {}, p.name || "@" + p.pseudo), h("small", {}, "@" + p.pseudo + " · " + STATUS[p.status]), p.activity ? h("span", { className: "chip" }, p.activity) : null, p.bio ? h("p", {}, p.bio) : null);
 
 const PAGES = {
@@ -40,24 +38,65 @@ const PAGES = {
     store.set(k, JSON.stringify([{ to, text, at: Date.now() / 1000 }, ...l].slice(0, 20)));
   },
   async moi() {
-    const p = mine = await api("u/" + cfg.user.pseudo); let pic = p.avatar, shot = "";
-    const input = (ph, value, max, tag = "input") => h(tag, { className: "fi", placeholder: ph, value: value || "", maxLength: max, ariaLabel: ph });
-    const file = (label, max, q, done) => h("label", { className: "pillbtn soft" }, label, h("input", { type: "file", accept: "image/*", hidden: true, onchange: act(async e => { if (e.target.files[0]) done(await resize(e.target.files[0], max, q)); }) }));
-    const name = input("Nom affiché", p.name, 30), activity = input("Statut personnalisé", p.activity, 60), bio = input("À propos de toi", p.bio, 190, "textarea");
-    const status = h("select", { className: "fi", ariaLabel: "Présence" }, ...Object.entries(STATUS).map(([value, t]) => h("option", { value, selected: value === p.status }, t)));
-    const title = input("Titre du projet", "", 50), text = input("Description", "", 200, "textarea"), link = input("Lien https://", "", 200);
-    return [profileHead(p),
-      blk("Personnaliser", card(file("Changer la photo", 192, .8, v => { pic = v; toast("Photo prête, enregistre"); }), name, status, activity, bio,
-        pbtn("Enregistrer", async () => { await api("profile", "POST", { name: name.value, status: status.value, activity: activity.value, bio: bio.value, avatar: pic }); mine = null; toast("Profil enregistré"); await start(); }, "pri"))),
-      blk("Mon portfolio", p.items.length ? folio(p.items, async id => { await api("portfolio", "DELETE", { id }); await start(); }) : h("p", { className: "muted" }, "Ajoute ton premier projet."),
-        card(title, text, link, file("Ajouter une image", 640, .7, v => { shot = v; toast("Image prête"); }),
-          pbtn("Publier", async () => { await api("portfolio", "POST", { title: title.value, text: text.value, link: link.value.trim(), image: shot }); await start(); }, "pri"))),
-      blk("Voir un profil", lst(lrow(ICONS.link, "Mon profil public", "Ce que les autres voient", "/@" + p.pseudo + "/profil"), lrow(ICONS.right, "Chercher un pseudo", null, "#", null, e => { e.preventDefault(); e.stopPropagation(); const q = h("input", { className: "fi", placeholder: "pseudo puis Entrée", onkeydown: k => { if (k.key === "Enter" && q.value) go("/@" + q.value.trim().replace(/^@/, "").toLowerCase() + "/profil"); } }); e.currentTarget.replaceWith(q); q.focus(); })))];
+    const p = mine = await api("u/" + cfg.user.pseudo);
+    let pic = p.avatar || "", st = p.status || "online";
+    const CAM = '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.2" r="3.4"/>';
+    const field = (label, ph, value, max, tag = "input") => {
+      const el = h(tag, { className: "fi", placeholder: ph, value: value || "", maxLength: max, id: "f-" + label, ariaLabel: label });
+      const n = h("small", { className: "fcount" }, (value || "").length + "/" + max);
+      el.addEventListener("input", () => { n.textContent = el.value.length + "/" + max; paint(); });
+      return { el, box: h("div", { className: "fld" }, h("label", { htmlFor: el.id }, label, n), el) };
+    };
+    const name = field("Nom affiché", "Ex. Camille", p.name, 30), activity = field("Statut personnalisé", "Ex. En vacances", p.activity, 60), bio = field("À propos de toi", "Quelques mots sur toi", p.bio, 190, "textarea");
+
+    // aperçu en direct
+    const prev = h("section", { className: "card phero pprev" });
+    const paint = () => prev.replaceChildren(
+      avatar({ avatar: pic, name: name.el.value.trim(), pseudo: p.pseudo, status: st }, "xl"),
+      h("h2", {}, name.el.value.trim() || "@" + p.pseudo), h("small", {}, "@" + p.pseudo + " · " + STATUS[st]),
+      activity.el.value.trim() ? h("span", { className: "chip" }, activity.el.value.trim()) : null,
+      bio.el.value.trim() ? h("p", {}, bio.el.value.trim()) : null);
+
+    // photo
+    const fileIn = h("input", { type: "file", accept: "image/*", className: "visually-hidden", id: "f-photo", onchange: act(async e => {
+      const f = e.target.files[0]; if (!f) return;
+      pic = await resize(f, 192, .82); e.target.value = ""; paint(); photoRow(); toast("Photo prête, pense à enregistrer");
+    }) });
+    const photoRow = () => photo.replaceChildren(
+      h("label", { className: "pillbtn tonal", htmlFor: "f-photo" }, ico(CAM), pic ? "Changer la photo" : "Ajouter une photo"),
+      pic ? btn("Retirer", () => { pic = ""; paint(); photoRow(); }, "pillbtn ghostred") : null);
+    const photo = h("div", { className: "photorow" });
+    photoRow();
+
+    // présence
+    const dots = { online: "online", idle: "idle", dnd: "dnd", invisible: "invisible" };
+    const seg = h("div", { className: "stseg", role: "radiogroup", ariaLabel: "Présence" });
+    const drawSeg = () => seg.replaceChildren(...Object.entries(STATUS).map(([k, t]) =>
+      h("button", { type: "button", role: "radio", ariaChecked: String(k === st), className: k === st ? "on" : "", onclick: () => { st = k; drawSeg(); paint(); } }, h("i", { className: "dot " + dots[k] }), t)));
+    drawSeg(); paint();
+
+    const save = pbtn("Enregistrer le profil", async () => {
+      await api("profile", "POST", { name: name.el.value, status: st, activity: activity.el.value, bio: bio.el.value, avatar: pic });
+      mine = null; toast("Profil enregistré"); await start();
+    }, "pri");
+
+    // chercher un profil
+    const q = h("input", { className: "fi", placeholder: "pseudo", ariaLabel: "Pseudo à chercher", autocapitalize: "none", onkeydown: k => { if (k.key === "Enter") look(); } });
+    const look = () => { const v = q.value.trim().replace(/^@/, "").toLowerCase(); if (v) go("/@" + encodeURIComponent(v) + "/profil"); };
+
+    return [prev,
+      blk("Photo", card(photo, fileIn, h("p", { className: "hint left" }, "Une image carrée rend mieux. Elle est réduite automatiquement."))),
+      blk("Informations", card(name.box, activity.box, bio.box)),
+      blk("Présence", card(seg)),
+      save,
+      blk("Voir un profil", lst(lrow(ICONS.link, "Mon profil public", "Ce que les autres voient", "/@" + p.pseudo + "/profil")),
+        card(h("div", { className: "searchrow" }, q, pbtn("Voir", look, "tonal")))),
+    ];
   },
   async membre(pseudo) {
     const p = await api("u/" + encodeURIComponent(pseudo));
-    return [profileHead(p), p.items.length ? blk("Portfolio", folio(p.items)) : null,
+    return [profileHead(p),
       link("Envoyer un message anonyme", "/@" + p.pseudo, "pillbtn pri"),
-      btn("Signaler ce profil", async () => { await api("u/" + p.pseudo, "POST", {}); toast("Profil signalé"); }, "pillbtn soft")];
+      btn("Signaler ce profil", async () => { await api("u/" + p.pseudo, "POST", {}); toast("Profil signalé"); }, "pillbtn ghostred")];
   },
 };

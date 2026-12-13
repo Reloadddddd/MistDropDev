@@ -1,7 +1,7 @@
 /* MistDrop : tout en bleu, texte blanc, une seule police (Urbanist), interface aérée */
 *{box-sizing:border-box;margin:0}
 :root{
-  --bg:#050b1f;--s1:#0b1636;--s2:#112150;--s3:#1d3478;--line:rgba(130,175,255,.16);
+  --bg:#050b1f;--s1:#0e1d4a;--s2:#172b66;--s3:#25409a;--field:#040a1c;--line:rgba(130,175,255,.16);
   --ink:#fff;--mut:#9fb4e0;--on:#fff;--red:#ff6b6b;--ok:#3ddc97;
   --acc:#2f7bff;--acc2:#5ea6ff;--acc-d:#1650d6;--soft:var(--s2);
   --grad:linear-gradient(135deg,#5ea6ff,#2f7bff 55%,#1650d6);
@@ -9,7 +9,7 @@
   --ease:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.4,.64,1);color-scheme:dark;
 }
 :root[data-theme=light]{
-  --bg:#f2f7ff;--s1:#fff;--s2:#e6efff;--s3:#cfdfff;--line:rgba(22,80,214,.14);
+  --bg:#eaf1ff;--s1:#fff;--s2:#dde9ff;--s3:#c3d6ff;--field:#f3f7ff;--line:rgba(22,80,214,.14);
   --ink:#0b1636;--mut:#566a96;--on:#fff;--red:#d92d20;--ok:#12a36a;
   --acc:#2f7bff;--acc2:#1650d6;--acc-d:#1650d6;
   --sheen:linear-gradient(180deg,#fff,rgba(255,255,255,0) 70%);color-scheme:light;
@@ -446,3 +446,57 @@ body.updating{pointer-events:none}
   .s2{flex-direction:row;align-items:flex-start}.s2-side{width:280px;position:sticky;top:24px}.s2-ctl{flex:1}
 }
 @media(orientation:landscape) and (max-height:520px) and (max-width:899px){.hero-art{display:none}.screen{min-height:0}}
+
+/* ───────── hiérarchie visuelle : chaque type d'élément a son propre look ───────── */
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* titres de sections : bleu clair, pour se repérer d'un coup d'œil */
+.gt{color:var(--acc2);font-size:14px;letter-spacing:.01em}
+/* cartes et listes : surface claire avec contour net */
+.card,.sgroup,.rows,.linkbox,.guide{border-color:rgba(130,175,255,.26);box-shadow:0 14px 34px -24px rgba(0,0,0,.7)}
+/* champs de saisie : creux, plus sombres que les cartes, contour bleu au focus */
+:where(input:not([type=checkbox]):not([type=range]):not([type=color]):not([type=file]),textarea,select){background:var(--field);border:1.5px solid rgba(130,175,255,.28);border-radius:16px}
+:where(input,textarea,select):focus{border-color:var(--acc2);box-shadow:0 0 0 4px rgba(47,123,255,.22)}
+::placeholder{color:var(--mut);opacity:.7}
+/* boutons : principal (plein), tonal (bleu translucide), neutre, danger (rouge) */
+.pillbtn{background:var(--s2);border:1px solid rgba(130,175,255,.22)}
+.pillbtn.tonal,.pillbtn.soft{background:rgba(47,123,255,.18);border:1px solid rgba(94,166,255,.5);color:var(--acc2)}
+.pillbtn.ghostred,.pillbtn.danger{background:rgba(255,107,107,.10);border:1px solid rgba(255,107,107,.45);color:var(--red)}
+:root[data-theme=light] .pillbtn.tonal,:root[data-theme=light] .pillbtn.soft{color:var(--acc-d)}
+.pillbtn.pri{border:0}
+/* pastilles d'icônes : bleu doux, pour ne plus se confondre avec le fond */
+.si,.pm-ic,.act-i,.action-i,.tart,.updico{background:rgba(47,123,255,.20);color:var(--acc2);border:1px solid rgba(94,166,255,.28)}
+:root[data-theme=light] .si,:root[data-theme=light] .pm-ic,:root[data-theme=light] .act-i{color:var(--acc-d)}
+.tip .si,.act.on .act-i{background:var(--acc);color:#fff;border-color:transparent}
+.srow.danger .si{background:rgba(255,107,107,.14);border-color:rgba(255,107,107,.35)}
+/* navigation : onglet actif plein, les autres discrets */
+.dtabs{background:var(--s1);border-color:rgba(130,175,255,.3)}
+.ni{color:var(--mut)}.ni.on{background:var(--grad);color:#fff;box-shadow:0 8px 20px -8px rgba(47,123,255,.8)}
+/* pastilles et filtres : contour quand inactifs, bleu plein quand actifs */
+.chip,.tabs button,.s2-tabs button{background:transparent;border-color:rgba(130,175,255,.35);color:var(--mut)}
+.chip.on,.tabs .on,.s2-tabs .on{background:var(--acc);border-color:var(--acc);color:#fff}
+.phero .chip{background:rgba(47,123,255,.18);border-color:rgba(94,166,255,.45);color:var(--acc2)}
+.rtabs,.seg{background:var(--field);border:1px solid var(--line)}
+/* lignes cliquables : petit retour au toucher et séparateurs visibles */
+.sgroup>*+*,.rrow+.rrow{border-top-color:rgba(130,175,255,.2)}
+.chev{color:var(--acc2)}
+/* présence */
+.st{border-color:var(--s1)}.st.idle{background:#ffb84d}.st.invisible{background:var(--s1);border-color:var(--mut)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none}
+.dot.online{background:var(--ok)}.dot.idle{background:#ffb84d}.dot.dnd{background:var(--red)}.dot.invisible{background:transparent;box-shadow:inset 0 0 0 2px var(--mut)}
+/* page profil */
+.pprev{padding:32px 24px;background:radial-gradient(90% 80% at 50% 0%,rgba(47,123,255,.3),transparent 70%),var(--s1)}
+.pprev h2{font-size:26px}.pprev small{color:var(--mut)}.pprev p{color:var(--mut);max-width:34ch}
+.pav.xl{box-shadow:0 0 0 4px var(--s1),0 0 0 7px var(--acc)}
+.pav{background:var(--s3);color:#fff}
+.photorow{display:flex;flex-wrap:wrap;gap:12px}.photorow .pillbtn{flex:1;min-width:150px}
+.pillbtn .ico{width:20px;height:20px}
+.fld{display:flex;flex-direction:column;gap:8px}.fld+.fld{margin-top:18px}
+.fld label{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:14px}
+.fcount{color:var(--mut);font-weight:600;font-size:12px}
+.fi{margin-bottom:0}
+.stseg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stseg button{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 16px;border-radius:18px;border:1.5px solid rgba(130,175,255,.28);background:var(--field);font-weight:700;font-size:15px;cursor:pointer;text-align:left;transition:border-color .2s,background .2s}
+.stseg button.on{border-color:var(--acc2);background:rgba(47,123,255,.22)}
+.searchrow{display:flex;gap:10px}.searchrow .fi{flex:1}.searchrow .pillbtn{min-height:50px;padding:0 22px}
+.blk>.card{margin-top:0}
+main>.pillbtn.pri{width:100%}

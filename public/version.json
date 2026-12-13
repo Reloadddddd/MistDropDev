@@ -1,6 +1,14 @@
 {
-  "v": "2026.12.13-34",
+  "v": "2026.12.13-35",
   "releases": [
+    {
+      "v": "2026.12.13-35",
+      "notes": [
+        "Portfolio retiré",
+        "Profil refait : photo, nom, statut et présence avec aperçu en direct",
+        "Boutons, champs, cartes et onglets bien différenciés"
+      ]
+    },
     {
       "v": "2026.12.13-34",
       "notes": [
