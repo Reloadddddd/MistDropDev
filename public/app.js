@@ -311,6 +311,24 @@ const nav = () => {
 };
 const refreshNav = () => $("#dock-nav")?.replaceWith(nav());
 
+/* ───────── téléchargement mis en avant ───────── */
+const dlCard = () => h("a", { href: "/telecharger", className: "card dlcard" },
+  h("span", { className: "dl-ico" }, ico(ICONS.down)),
+  h("div", { className: "dl-t" }, h("b", {}, "Télécharge l’app Android"), h("p", {}, "Notifications, pastille sur l’icône et partage direct en story")),
+  h("span", { className: "dl-go" }, "Télécharger"));
+let apkP; const apkOnce = () => apkP ||= apkInfo();
+async function dlBanner() {
+  $("#dlb")?.remove();
+  if (native || store.get("dlb") || !/android/i.test(navigator.userAgent) || location.pathname === "/telecharger" || matchMedia("(display-mode: standalone)").matches) return;
+  if (!await apkOnce()) return;                                           // pas d'APK publié : pas de bannière
+  if ($("#dlb")) return;
+  const b = h("div", { id: "dlb", className: "dlb" }, h("img", { src: "/logo.png", alt: "", width: 40, height: 40 }),
+    h("div", {}, h("b", {}, "MistDrop pour Android"), h("span", {}, "Notifications + partage direct en story")),
+    link("Télécharger", "/telecharger", "pillbtn pri"),
+    h("button", { type: "button", className: "dlb-x", ariaLabel: "Fermer", onclick: () => { store.set("dlb", "1"); b.remove(); } }, "×"));
+  document.body.append(b);
+}
+
 /* ───────── vues ───────── */
 const views = {
   splash() {
@@ -321,6 +339,7 @@ const views = {
       h("div", { className: "bot" },
         h("button", { className: "white", onclick: () => go("/age") }, "Commencer"),
         link("J’ai déjà un compte", "/connexion", "ghost"),
+        !native && link("📲 Télécharger l’app Android", "/telecharger", "dlbtn"),
         h("p", { className: "legal" }, "En continuant, tu acceptes nos ", link("conditions d’utilisation", "/confidentialite", "u"), " et notre ", link("politique de confidentialité", "/confidentialite", "u"), ".")));
     return screen("splash", art, text);
   },
@@ -423,6 +442,7 @@ const views = {
     return [
       nav(),
       !u.open && h("p", { className: "warn" }, "Ta boîte est fermée : rouvre-la dans les réglages pour recevoir des messages."),
+      !native && dlCard(),
       h("div", { className: "cols" },
         h("div", { className: "num" }, h("p", { className: "hello" }, "Salut, ", h("b", {}, "@" + u.pseudo)), total, h("p", { className: "muted" }, "messages reçus")),
         h("div", { className: "actions-wrap" }, actions, h("p", { className: "hint left" }, "Touche un réseau : l’image de ta carte est créée et prête pour ta story.")),
@@ -434,7 +454,7 @@ const views = {
         h("div", { className: "stats" }, stat(u.unread, "non lus", ICONS.mail, "#ff7a3d", "/boite"), stat(week, "cette semaine", ICONS.send, "#8b5cf6", "/boite")),
         h("div", { className: "actw" }, activity(list)),
         h("a", { href: "/dons", className: "card getapp" }, h("span", { className: "stat-i", style: "background:#ff6b8b" }, ico(ICONS.heart)), h("div", {}, h("b", {}, "Soutenir MistDrop"), h("p", {}, "100 % gratuit, sans pub : un don nous aide")), ico(ICONS.right, "chev")),
-        !native && h("a", { href: "/telecharger", className: "card getapp" }, h("span", { className: "stat-i", style: "background:#8b5cf6" }, ico(ICONS.down)), h("div", {}, h("b", {}, "Télécharger l’app"), h("p", {}, "Android en plein écran, sans navigateur")), ico(ICONS.right, "chev")))];
+        null)];
   },
 
   async inbox() {
@@ -535,28 +555,37 @@ const views = {
   },
 
   async getapp() {
-    const apk = await apkInfo(), host = location.host;
+    const apk = await apkOnce(), host = location.host;
+    const mb = apk?.size ? (apk.size / 1048576).toFixed(1).replace(".", ",") + " Mo" : "";
     const dl = apk
-      ? h("a", { href: "/mistdrop.apk", className: "pillbtn pri", download: "MistDrop.apk" }, ico(ICONS.down), "Télécharger l’APK" + (apk.size ? " (" + (apk.size / 1048576).toFixed(1).replace(".", ",") + " Mo)" : ""))
+      ? h("a", { href: "/mistdrop.apk", className: "pillbtn pri dlbig", download: "MistDrop.apk", onclick: () => sfx.send() }, ico(ICONS.down), "Télécharger l’APK", mb && h("small", {}, mb))
       : h("p", { className: "muted" }, "L’APK n’est pas encore publié sur ce site.");
     const install = pbtn("Installer depuis le navigateur", async () => {
       if (!installEvt) throw new Error("Android : menu ⋮ puis « Installer l’application ». iPhone : Partager puis « Sur l’écran d’accueil ».");
       installEvt.prompt(); installEvt = null;
     }, "soft", ICONS.share);
     const ok = t => h("li", {}, ico(ICONS.check), h("span", {}, t));
-    return [ttl("Télécharger MistDrop"),
-      card(h("h3", {}, "Android (APK)"), dl,
-        apk?.sha ? h("div", { className: "sha" }, h("span", { className: "lbl" }, "Somme SHA-256 du fichier"), h("code", {}, apk.sha)) : null,
-        h("p", {}, "Ouvre le fichier téléchargé et autorise l’installation depuis ce navigateur si Android le demande. L’app s’ouvre en plein écran.")),
+    const step = (n, t) => h("li", {}, h("i", {}, String(n)), h("span", {}, t));
+    return [
+      h("section", { className: "dlhero" }, mascot("big"), h("h1", { className: "ttl" }, "MistDrop pour Android"),
+        h("p", { className: "muted" }, "Plus rapide, avec notifications et partage direct en story."), dl,
+        apk && h("p", { className: "hint" }, "Gratuit · sans pub · aucun traceur")),
+      card(h("h3", {}, "Pourquoi l’app ?"), h("ul", { className: "checks" },
+        ok("🔔 Une notification dès que quelqu’un t’écrit"), ok("🔴 Une pastille rouge sur l’icône avec le nombre de messages non lus"),
+        ok("📲 Partage en story sur Snapchat, Instagram, TikTok… en un geste"), ok("⚡ S’ouvre instantanément, en plein écran, sans navigateur"))),
+      card(h("h3", {}, "Installer en 3 étapes"), h("ol", { className: "steps" },
+        step(1, "Touche « Télécharger l’APK » ci-dessus."),
+        step(2, "Ouvre le fichier téléchargé et autorise « Installer des applis inconnues » si Android le demande."),
+        step(3, "Ouvre MistDrop et connecte-toi : c’est prêt."))),
+      apk?.sha ? card(h("h3", {}, "Vérifier le fichier"), h("div", { className: "sha" }, h("span", { className: "lbl" }, "Somme SHA-256"), h("code", {}, apk.sha))) : null,
       card(h("h3", {}, "iPhone / iPad"), h("p", {}, "Il n’y a pas d’application iOS : Apple demande 99 $ par an aux développeurs, et MistDrop reste 100 % gratuit, sans pub. Tu peux l’installer quand même, sans rien payer : Safari, bouton Partager, puis « Sur l’écran d’accueil ».")),
       card(h("h3", {}, "Sans fichier"), h("p", {}, "Ajoute MistDrop à l’écran d’accueil : même rendu plein écran, rien à télécharger."), install),
       card(h("h3", {}, "Ce que fait l’app"), h("ul", { className: "checks" },
         ok("Aucune pub, aucun traceur, aucun outil d’analyse n’est ajouté."),
-        ok("Une seule autorisation Android : l’accès à internet."),
+        ok("Elle demande seulement internet et l’envoi de notifications."),
         ok("Elle ouvre uniquement " + host + " en plein écran, rien d’autre."),
         ok("Elle ne lit ni tes contacts, ni tes photos, ni ta position, ni ton micro."),
-        ok("Les données du service sont celles de la page Confidentialité : pseudo, mot de passe haché, messages et empreinte chiffrée de l’IP des expéditeurs."),
-        ok("Tu peux vérifier le fichier : compare sa somme SHA-256 avec celle affichée ici.")),
+        ok("Les données du service sont celles de la page Confidentialité.")),
         link("Confidentialité et règles", "/confidentialite", "u"))];
   },
 
@@ -646,7 +675,7 @@ async function start() {
       document.body.classList.toggle("app", authed);
       $("#nav").replaceChildren(...(cfg.user ? [] : [link("Connexion", "/connexion", "btn")]));
       app.className = authed ? "appmain" : p.startsWith("/@") ? "narrow" : "page";
-      app.replaceChildren(...list); scrollTo(0, 0);
+      app.replaceChildren(...list); scrollTo(0, 0); dlBanner();
     });
   } catch (e) {
     cfg = null;
