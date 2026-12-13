@@ -567,3 +567,36 @@ body.lock .upd{display:none}
   .menu{grid-template-columns:1fr;align-items:stretch}
   .ni.ctr{height:82px}.ni.ctr .ico{margin-top:0;box-shadow:none}
 }
+/* ───────── style violet verre ───────── */
+:root:not([data-theme=light]){--bg:#0d0b10;--surf:#17131d;--surf2:#211a2b;--line:rgba(255,255,255,.1);--acc:#c026d3;--acc-ink:#fff;--soft:rgba(192,38,211,.18)}
+:root:not([data-theme=light]) body{background:radial-gradient(120% 55% at 50% 108%,rgba(147,30,220,.75),rgba(88,20,150,.25) 55%,transparent 75%) fixed,var(--bg)}
+.sgroup{background:none;border:0;overflow:visible;display:flex;flex-direction:column;gap:10px}
+.sgroup>*+*,.sgroup>.srow,.sgroup>.faq{border:1px solid var(--line)}
+.sgroup>.srow,.sgroup>.faq,.sgroup>.irow,.sgroup>.irow:hover{background:linear-gradient(100deg,var(--glass),var(--soft));border:1px solid var(--line);border-radius:18px;-webkit-backdrop-filter: blur(14px); backdrop-filter:blur(14px)}
+.srow{min-height:60px}a.srow:hover,button.srow:hover{border-color:var(--acc)}
+.srow .chev{color:var(--acc)}
+.card{background:linear-gradient(160deg,var(--glass),var(--soft));-webkit-backdrop-filter: blur(14px); backdrop-filter:blur(14px)}
+:root[data-theme=light] .card{background:var(--surf)}
+.bell .ico svg{width:22px;height:22px}
+.card.me{flex-direction:column;text-align:center;background:none;border:0;-webkit-backdrop-filter: none; backdrop-filter:none}
+.card.me .mascot{width:112px;height:112px;border-radius:50%;box-shadow:0 0 0 3px var(--acc),0 0 40px var(--soft)}
+.card.me b{font-size:26px}
+.menu{background:color-mix(in srgb,var(--surf) 72%,transparent);border-radius:28px 28px 0 0}
+.ni{border-radius:999px}.ni.on:not(.ctr){background:var(--soft)}
+.ni.ctr .ico{background:linear-gradient(145deg,#e879f9,#7c3aed)}
+.hh{background:none;border:0;padding:0;color:inherit;text-align:left;width:100%}.hh:hover{background:none}
+.streak{position:fixed;inset:0;z-index:90;overflow:auto;display:grid;background:radial-gradient(70% 40% at 50% 18%,rgba(147,30,220,.45),transparent),#0b090e;color:#fff;text-align:center;animation:fade .3s both}
+.stk-in{margin:auto;width:min(400px,100%);padding:28px 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:12px}
+.stk-fire{position:relative;width:170px;filter:drop-shadow(0 0 30px #a21caf)}
+.stk-fire svg{width:100%;animation:beat 2.400s ease-in-out infinite}
+.stk-fire i{position:absolute;width:8px;height:8px;border-radius:50%;background:#e879f9;animation:beat 1.800s ease-in-out infinite}
+.stk-fire i:nth-of-type(1){left:-40px;top:30px}.stk-fire i:nth-of-type(2){right:-34px;top:14px}.stk-fire i:nth-of-type(3){right:-50px;bottom:40px}.stk-fire i:nth-of-type(4){left:-26px;bottom:20px}.stk-fire i:nth-of-type(5){left:30px;top:-18px}
+.stk-num{font-size:84px;font-weight:700;line-height:1;color:#d946ef}
+.streak h2{color:#d946ef;font-size:22px}
+.streak p{color:#bbb4c6;font-size:14px;max-width:280px}
+.stk-days{display:grid;grid-template-columns:repeat(7,1fr);width:100%;padding:14px 8px;margin-block:10px;border:1px solid rgba(255,255,255,.12);border-radius:22px}
+.stk-days span{display:flex;flex-direction:column;align-items:center;gap:6px;color:#8d8699}
+.stk-days i{width:30px;height:30px;border-radius:50%;border:2px solid #3b3545;display:grid;place-items:center}
+.stk-days .on{color:#fff}.stk-days .on i{background:#fff;border-color:#fff;color:#111}
+.stk-days svg{width:18px;height:18px}
+.stk-go,.stk-go:hover{width:100%;padding:16px;border:0;border-radius:999px;background:linear-gradient(90deg,#fff,#d9d6de);color:#111;font-weight:600;font-size:16px}

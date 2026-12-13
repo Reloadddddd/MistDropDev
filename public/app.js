@@ -6,7 +6,7 @@ const native = window.MistDropApp;            // présent seulement dans l'app A
 /* ───────── thème (système / clair / sombre) ───────── */
 const themeMQ = matchMedia("(prefers-color-scheme: light)");
 function applyTheme() {
-  let pref = "system"; try { pref = localStorage.getItem("theme") || "system"; } catch { /* stockage bloqué */ }
+  let pref = "dark"; try { pref = localStorage.getItem("theme") || "dark"; } catch { /* stockage bloqué */ }
   const t = pref === "system" ? (themeMQ.matches ? "light" : "dark") : pref;
   document.documentElement.dataset.theme = t;
   document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", t);
@@ -66,6 +66,15 @@ const ICONS = {
   dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01M12 12h.01"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
 };
+
+Object.assign(ICONS, {
+  home: '<path d="M3 10.5 12 3l9 7.5V19a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2z"/>',
+  inbox: '<path d="M21 11.5a8.4 8.4 0 0 1-12 7.6L3 21l1.9-6A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 12h.01M12.5 12h.01M16.5 12h.01"/>',
+  share: '<path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.500z"/>',
+  credits: '<circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="10" r="3.200"/><path d="M6 19c1.200-2.500 3.400-3.700 6-3.700s4.800 1.200 6 3.700"/>',
+  heart: '<path d="M19.500 12.600 12 20l-7.500-7.400a5 5 0 1 1 7.500-6.600 5 5 0 1 1 7.500 6.600z"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.300 21a1.940 1.940 0 0 0 3.400 0"/>',
+});
 
 /* ───────── questions du moment (le truc unique de MistDrop) ───────── */
 const PROMPTS = ["Écris-moi de façon anonyme", "Dis-moi un secret", "Ce que tu n’as jamais osé me dire…", "Ton avis sincère sur moi ?", "Pose-moi une question gênante",
@@ -662,7 +671,7 @@ function activity(list) {
 }
 
 /* ───────── navigation (menu en haut) ───────── */
-const NAV = [["jouer", "/jouer", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["share", null, ICONS.share, "Partager"], ["perso", "/perso", ICONS.palette, "Personnalisé"], ["credits", "/credits", ICONS.user, "Crédits"]];
+const NAV = [["jouer", "/jouer", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["share", null, ICONS.share, "Partager"], ["perso", "/perso", ICONS.palette, "Personnalisé"], ["credits", "/credits", ICONS.credits, "Crédits"]];
 const navKey = () => { const s = location.pathname.split("/")[1]; return s === "jouer" ? "jouer" : s === "boite" ? "boite" : s === "reglages" ? "set" : s === "credits" ? "credits" : s === "perso" ? "perso" : ""; };
 const nav = () => {
   const cur = navKey(), unread = cfg.user?.unread || 0;
@@ -675,9 +684,9 @@ const nav = () => {
       if (!href) return h("button", { type: "button", ...props, onclick: act(() => shareStory(pf(), ownCard(pf()))) }, ...kids);
       return h("a", { href, ...props, onclick: () => { if (k === "boite") tab = "all"; } }, ...kids);
     })),
-    h("div", { className: "tr" }, ...[["set", "/reglages", ICONS.set, "Réglages"]].map(([k, href, ic, label]) => h("a", { href, className: "bell" + (k === cur ? " on" : ""), ariaLabel: label, title: label }, ico(ic))),
-      h("a", { href: "/dons", className: "bell heart", ariaLabel: "Soutenir MistDrop", title: "Dons" }, ico(ICONS.heart)),
-      h("a", { href: "/boite", className: "bell", ariaLabel: "Messages", onclick: () => { tab = "all"; } }, ico(ICONS.bell), badge())));
+    h("div", { className: "tr" }, h("a", { href: "/dons", className: "bell heart", ariaLabel: "Soutenir MistDrop", title: "Dons" }, ico(ICONS.heart)),
+      h("a", { href: "/boite", className: "bell", ariaLabel: "Messages", onclick: () => { tab = "all"; } }, ico(ICONS.bell), badge()),
+      h("a", { href: "/reglages", className: "bell" + (cur === "set" ? " on" : ""), ariaLabel: "Réglages", title: "Réglages" }, ico(ICONS.set))));
 };
 const refreshNav = () => $("#dock-nav")?.replaceWith(nav());
 
@@ -810,7 +819,7 @@ const views = {
     store.set("lv", lv);
     const canAlert = !native && "Notification" in window && Notification.permission === "default";
     const habit = h("section", { className: "card habit" },
-      h("div", { className: "hh" }, h("span", { className: "flame" }, ico(ICONS.flame)),
+      h("button", { type: "button", className: "hh", ariaLabel: "Voir ma série", onclick: showStreak }, h("span", { className: "flame" }, ico(ICONS.flame)),
         h("div", {}, h("b", {}, streak + (streak > 1 ? " jours d’affilée" : " jour")), h("small", {}, "Reviens demain pour atteindre " + (streak + 1) + " jours"))),
       h("div", { className: "hdots" }, ...dots),
       h("div", { className: "mission" + (done ? " ok" : "") }, h("span", { className: "mk" }, done ? ico(ICONS.check) : null),
@@ -940,7 +949,7 @@ const views = {
     /* apparence */
     const THEMES = [["system", "Système"], ["light", "Clair"], ["dark", "Sombre"]], themeBox = h("div", { className: "themes", role: "radiogroup", ariaLabel: "Apparence" });
     const drawTheme = () => {
-      const cur = store.get("theme") || "system";
+      const cur = store.get("theme") || "dark";
       themeBox.replaceChildren(...THEMES.map(([k, l]) => h("button", { type: "button", role: "radio", ariaChecked: String(cur === k), className: "th" + (cur === k ? " on" : ""), onclick: () => { store.set("theme", k); applyTheme(); drawTheme(); } },
         h("span", { className: "tp tp-" + k }, cur === k ? h("i", { className: "tk" }, ico(ICONS.check)) : null), l)));
     };
@@ -1150,6 +1159,23 @@ function gate() {
   wait();
 }
 
+/* ───────── écran de série ───────── */
+const FLAME = '<svg viewBox="0 0 120 140" aria-hidden="true"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0abfc"/><stop offset=".55" stop-color="#c026d3"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs><path fill="url(#fg)" d="M58 4c6 26 46 46 46 84 0 28-20 48-45 48S14 117 14 90c0-18 9-32 20-42 1 13 7 20 14 22C40 44 46 22 58 4z"/><path fill="#fae8ff" opacity=".85" d="M60 68c4 16 22 24 22 44 0 13-10 21-22 21s-22-8-22-21c0-12 8-18 12-27 2 7 5 10 9 11-3-10-2-19 1-28z"/></svg>';
+function showStreak() {
+  const n = touchStreak(), done = (n - 1) % 7 + 1, first = n - done;
+  store.set("seenStreak", new Date().toDateString());
+  const close = () => { box.remove(); document.body.classList.remove("lock"); };
+  const box = h("div", { className: "streak", role: "dialog", ariaModal: "true", ariaLabel: "Série de jours" },
+    h("div", { className: "stk-in" },
+      h("div", { className: "stk-fire", innerHTML: FLAME }, h("i"), h("i"), h("i"), h("i"), h("i")),
+      h("div", { className: "stk-num" }, String(n)),
+      h("h2", {}, n > 1 ? "Jours d’affilée" : "Jour d’affilée"),
+      h("p", {}, "Reviens chaque jour pour garder ta flamme allumée."),
+      h("div", { className: "stk-days" }, ...Array.from({ length: 7 }, (_, i) => h("span", { className: i < done ? "on" : "" }, h("i", {}, i < done ? ico(ICONS.check) : null), h("small", {}, "J" + (first + i + 1))))),
+      btn("Continuer", close, "stk-go")));
+  document.body.append(box); document.body.classList.add("lock");
+}
+
 /* ───────── routage ───────── */
 const swap = fn => (document.startViewTransition && !reduced ? document.startViewTransition(fn) : fn());
 const go = async path => { history.pushState(null, "", path); await start(); };
@@ -1179,11 +1205,13 @@ async function start() {
       : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, jouer: views.play, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), reglages: views.settings, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits, perso: views.perso }[s0] || views.splash;
     const view = await V(), list = (Array.isArray(view) ? view : [view]).filter(Boolean);
     swap(() => {
-      const shell = authed || (s0 === "credits" && !!cfg.user);            // Crédits garde le menu quand on est connecté
+      const shell = authed || (!!cfg.user && ["credits", "dons", "aide", "confidentialite"].includes(s0));
+      if (shell && !list.some(e => e.id === "dock-nav")) list.unshift(nav());            // Crédits garde le menu quand on est connecté
       document.body.classList.toggle("app", shell);
       $("#nav").replaceChildren(...(cfg.user ? [] : [link("Connexion", "/connexion", "btn")]));
       app.className = shell ? "appmain" : p.startsWith("/@") ? "narrow" : "page";
       app.replaceChildren(...list); scrollTo({ top: restoreY || 0, behavior: "instant" }); restoreY = null; saveState();
+      if (s0 === "jouer" && !$(".streak") && store.get("seenStreak") !== new Date().toDateString()) showStreak();
     });
   } catch (e) {
     cfg = null;

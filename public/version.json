@@ -1,6 +1,10 @@
 {
-  "v": "2026.12.13-11",
+  "v": "2026.12.13-12",
   "releases": [
+    {
+      "v": "2026.12.13-12",
+      "notes": ["Nouveau style violet et nouvelles icônes", "Écran de série avec la flamme", "Menu visible sur Soutenir et Aide, Réglages tout à droite"]
+    },
     {
       "v": "2026.12.13-11",
       "notes": ["Partager au milieu du menu, Crédits de retour en bas"]
