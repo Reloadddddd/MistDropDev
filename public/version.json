@@ -1,6 +1,14 @@
 {
-  "v": "2026.12.13-33",
+  "v": "2026.12.13-34",
   "releases": [
+    {
+      "v": "2026.12.13-34",
+      "notes": [
+        "Nouvelle interface toute en bleu, plus aérée",
+        "Retour du logo fantôme, en bleu",
+        "Boutons, cartes et navigation redessinés"
+      ]
+    },
     {
       "v": "2026.12.13-33",
       "notes": [
