@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { social } from "../lib/social.js";
-import { seal, open, openRows } from "../lib/crypt.js";
+import { seal, open, openRows, sealOld } from "../lib/crypt.js";
 
 /* ───────── constantes ───────── */
 const PROMPT = "Écris-moi de façon anonyme";
@@ -222,7 +222,7 @@ async function api(req, env, path) {
 async function handle(req) {
   const env = process.env, path = new URL(req.url, "http://x").searchParams.get("p") || "";
   try {
-    if (!env.APP_SECRET || !env.DATABASE_URL || !env.TURNSTILE_SECRET || !env.MSG_KEY) throw new Error("Variables d’environnement manquantes");
+    if (!env.APP_SECRET || !env.DATABASE_URL || !env.TURNSTILE_SECRET) throw new Error("Variables d’environnement manquantes");
     sql ||= neon(env.DATABASE_URL);
 
     if (path === "cron") {
@@ -234,7 +234,7 @@ async function handle(req) {
         query("DELETE FROM msgs WHERE at<$1", t - 365 * DAY),
         query("DELETE FROM dms WHERE at<$1", t - 365 * DAY),
       ]);
-      return json({ ok: 1 });
+      return json({ ok: 1, chiffres: await sealOld(sql) });
     }
     return await api(req, env, path);
   } catch (e) {
