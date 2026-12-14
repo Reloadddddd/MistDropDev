@@ -1,14 +1,20 @@
 package fr.mistdrop.app;
 
-import android.app.*;
-import android.content.*;
+import android.app.Notification;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.app.Service;
 import android.os.Build;
 import android.os.IBinder;
 
 import androidx.core.app.NotificationCompat;
 
-import java.util.concurrent.*;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /** Service au premier plan : vérifie la boîte toutes les 8 s et prévient dès qu'un message arrive. */
 public class LiveService extends Service {
@@ -22,11 +28,12 @@ public class LiveService extends Service {
         } catch (Exception ignored) { }   // PollJob reste en secours
     }
 
+    static void stop(Context c) { c.stopService(new Intent(c, LiveService.class)); }
+
     @Override public void onCreate() {
         super.onCreate();
-        if (Build.VERSION.SDK_INT >= 26)
-            getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("live", "Réception en direct", NotificationManager.IMPORTANCE_MIN));
-        Notification n = new NotificationCompat.Builder(this, "live")
+        PollJob.channels(this);
+        Notification n = new NotificationCompat.Builder(this, PollJob.CHANNEL_LIVE)
             .setSmallIcon(R.drawable.ic_stat).setContentTitle("MistDrop est à l'écoute").setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this, 1, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
             .build();
