@@ -3,15 +3,14 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const touch = matchMedia("(pointer: coarse)").matches;
 const native = window.MistDropApp;
 
-const themeMQ = matchMedia("(prefers-color-scheme: light)");
 function applyTheme() {
-  let pref = "system"; try { pref = localStorage.getItem("theme") || "system"; } catch {  }
-  const t = pref === "system" ? (themeMQ.matches ? "light" : "dark") : pref;
+  let pref = "dark"; try { pref = localStorage.getItem("theme") || "dark"; } catch {  }
+  const t = pref === "black" ? "black" : "dark";
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", t);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#f2f7ff" : "#050b1f");
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", "dark");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "black" ? "#000000" : "#070d1f");
 }
-themeMQ.addEventListener?.("change", applyTheme); applyTheme();
+applyTheme();
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const inApp = !!native || standalone || /MistDropApp/i.test(navigator.userAgent);
 if (inApp) document.documentElement.classList.add("native");
@@ -195,7 +194,7 @@ function liveInit() {
       if (grew) { cache.delete("inbox"); await api("inbox").catch(() => { }); if (["/boite", "/accueil"].includes(location.pathname)) start(); }
     } catch {  }
   };
-  liveT = setInterval(() => { if (!document.hidden) poll(); }, 3000);
+  liveT = setInterval(() => { if (!document.hidden && navigator.onLine) poll(); }, 8000);
   navigator.serviceWorker?.addEventListener("message", e => { if (e.data === "new") poll(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 }
@@ -245,13 +244,13 @@ const ico = (d, cls = "") => h("span", { className: "ico " + cls, innerHTML: `<s
 const LOGO = '<img src="/logo.png" alt="" width="96" height="96" decoding="async">';
 const bico = (d, cls = "") => h("span", { className: "ico brand " + cls, innerHTML: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>` });
 const netIco = (k, cls = "") => { const c = chan(k); return c.brand ? bico(c.brand, cls) : ico(c.icon, cls); };
-const themeBtn = () => h("button", { type: "button", className: "ib themebtn", ariaLabel: "Passer en thème clair ou sombre", title: "Clair / sombre",
-  onclick: () => { store.set("theme", document.documentElement.dataset.theme === "light" ? "dark" : "light"); applyTheme(); } }, ico(ICONS.sun, "t-sun"), ico(ICONS.moon, "t-moon"));
+const themeBtn = () => h("button", { type: "button", className: "ib themebtn", ariaLabel: "Changer de thème : bleu nuit ou noir", title: "Bleu nuit / Noir",
+  onclick: () => { store.set("theme", document.documentElement.dataset.theme === "black" ? "dark" : "black"); applyTheme(); } }, ico(ICONS.moon));
 function themePicker() {
   const box = h("div", { className: "themes", role: "radiogroup", ariaLabel: "Apparence" });
   const draw = () => {
-    const cur = store.get("theme") || "system";
-    box.replaceChildren(...[["light", "Clair"], ["dark", "Sombre"], ["system", "Auto"]].map(([k, l]) =>
+    const cur = store.get("theme") === "black" ? "black" : "dark";
+    box.replaceChildren(...[["dark", "Bleu nuit"], ["black", "Noir"]].map(([k, l]) =>
       h("button", { type: "button", role: "radio", ariaChecked: String(cur === k), className: "th" + (cur === k ? " on" : ""), onclick: () => { store.set("theme", k); applyTheme(); draw(); } }, h("span", { className: "tp tp-" + k }), l)));
   };
   draw(); return box;
@@ -285,20 +284,33 @@ const screen = (cls, ...k) => h("div", { className: "screen " + cls }, h("div", 
 const back = () => h("button", { type: "button", className: "bk", ariaLabel: "Retour", onclick: () => history.back() }, ico(ICONS.left));
 const backLink = () => { const a = link("", "/boite", "ib"); a.ariaLabel = "Retour à la boîte"; a.append(ico(ICONS.left)); return a; };
 
-function toast(text) {
+function toast(text, icon = ICONS.bell) {
   $("#toast")?.remove();
-  const e = h("div", { id: "toast", role: "alert" }, ico(ICONS.bell), text);
+  const e = h("div", { id: "toast", role: "alert" }, ico(icon), text);
   document.body.append(e);
-  setTimeout(() => { e.classList.add("out"); setTimeout(() => e.remove(), 300); }, 4200);
+  setTimeout(() => { e.classList.add("out"); setTimeout(() => e.remove(), 300); }, icon === ICONS.check ? 2200 : 4200);
 }
 const act = fn => async e => { e?.preventDefault?.(); try { await fn(e); } catch (x) { toast(x.message); } };
 const btn = (label, fn, cls = "") => h("button", { type: "button", className: cls, onclick: act(fn) }, label);
 const pbtn = (label, fn, cls, icon) => { const b = btn("", fn, "pillbtn " + cls); if (icon) b.append(ico(icon)); b.append(label); return b; };
 
+let offline = !navigator.onLine, stale = false;
+function setOffline(v) {
+  if (v === offline && document.body.classList.contains("offline") === v) return;
+  offline = v; document.body.classList.toggle("offline", v);
+}
+const NO_NET = "Hors connexion : cette action a besoin d’Internet.";
 async function rawApi(path, method = "GET", body) {
+  if (method !== "GET" && !navigator.onLine) throw Object.assign(new Error(NO_NET), { status: 0, offline: true });
   let res, data;
   try { res = await fetch("/api/" + path, { method, body: body && JSON.stringify(body) }); }
-  catch { throw Object.assign(new Error("Connexion impossible. Vérifie ton réseau."), { status: 0 }); }
+  catch {
+    if (!navigator.onLine) setOffline(true);
+    throw Object.assign(new Error(navigator.onLine ? "Connexion impossible. Vérifie ton réseau puis réessaie." : "Hors connexion : impossible de charger cette page."), { status: 0, offline: !navigator.onLine });
+  }
+  if (res.headers.get("x-mist-cache")) { stale = true; setOffline(true); }
+  else if (res.headers.get("x-mist-offline")) { setOffline(true); throw Object.assign(new Error("Hors connexion : cette page n’est pas disponible sans Internet."), { status: 0, offline: true }); }
+  else if (navigator.onLine && offline) setOffline(false);
   try { data = await res.json(); } catch { throw Object.assign(new Error("Le serveur ne répond pas correctement (" + res.status + ")."), { status: res.status || 500 }); }
   if (!res.ok) throw Object.assign(new Error(data.error || "Erreur " + res.status), { status: res.status });
   return data;
@@ -321,7 +333,7 @@ async function api(path, method = "GET", body) {
   const d = await rawApi(path, method, body);
   if (method !== "GET") {
     cache.clear(); rankC.clear(); meC = null;
-    if (/^(register|login|recover|logout|password|account)$/.test(path)) { cfg = null; pushFor = ""; }
+    if (/^(register|login|recover|logout|password|account)$/.test(path)) { cfg = null; pushFor = ""; navigator.serviceWorker?.controller?.postMessage("clear-api"); }
     else if (path.startsWith("msg/")) rawApi("config").then(c => { cfg = c; noteUnread(c); refreshNav(); }).catch(() => { });
   }
   return d;
@@ -664,7 +676,7 @@ const head = (t, sub) => h("header", { className: "top" }, cfg?.user ? iconLink(
 const av = (u, cls = "") => h("span", { className: "av " + cls }, (u.pseudo || "?")[0].toUpperCase());
 
 const TABS = [["accueil", "/accueil", ICONS.home, "Accueil"], ["boite", "/boite", ICONS.inbox, "Boîte"], ["classement", "/classement", ICONS.trophy, "Classement"], ["reglages", "/reglages", ICONS.set, "Réglages"]];
-const SUB = ["perso", "dons", "aide", "confidentialite", "credits", "telecharger"];
+const SUB = ["perso", "dons", "aide", "confidentialite", "credits", "telecharger", "autorisations"];
 const navKey = () => { const s = location.pathname.split("/")[1]; return SUB.includes(s) ? "reglages" : s; };
 const navEl = h("nav", { id: "dock-nav", className: "dock", ariaLabel: "Navigation principale", hidden: true });
 const tabsEl = h("div", { className: "dtabs" });
@@ -739,16 +751,10 @@ const openNet = k => {
 };
 function openShare(net0, card, o = {}) {
   const own = !card || card.head === HEAD; card ||= ownCard();
-  let adv = false, objUrl = "", tk = 0, gnet = GUIDE[o.net || net0] ? (o.net || net0) : "instagram", gmode = o.guide === "story" ? "story" : "bio";
-  const img = h("img", { className: "sh-prev", alt: "Aperçu de l’image" });
+  let gnet = GUIDE[o.net || net0] ? (o.net || net0) : "instagram", gmode = o.guide === "story" ? "story" : "bio";
   const urlTxt = () => myUrl().replace(/^https?:\/\//, "");
   const build = () => storyBlob({ ...card, url: urlTxt() });
   const caption = () => msgText(true, card.msg || shareMsg());
-  const refresh = async () => {
-    if (!adv) return;
-    const k = ++tk, b = await build(); if (k !== tk || !sheetEl) return;
-    const old = objUrl; objUrl = URL.createObjectURL(b); img.src = objUrl; if (old) setTimeout(() => URL.revokeObjectURL(old), 2000);
-  };
   const body = sheet("share", "Partager mon lien", []);
   const guideBox = h("div", { className: "guide" });
   const paintGuide = () => {
@@ -762,21 +768,10 @@ function openShare(net0, card, o = {}) {
       h("div", { className: "row2" }, pbtn("Copier le lien", () => copy(myUrl()), "soft", ICONS.copy), pbtn("Ouvrir " + n.name, () => openNet(gnet), "pri", ICONS.right)));
   };
   const draw = () => {
-    const chips = (obj, key) => h("div", { className: "chips wrap" }, ...Object.entries(obj).map(([k, v]) =>
-      h("button", { type: "button", className: "chip" + (shareOpt(key) === k ? " on" : ""), onclick: () => { setOpt(key, k); draw(); refresh(); } }, v.name)));
     const cell = (name, icon, fn) => h("button", { type: "button", className: "action", onclick: act(fn) }, h("span", { className: "action-i" }, icon), h("span", {}, name));
     const grid = h("div", { className: "sgrid", role: "group", ariaLabel: "Réseaux et applications" },
       ...SHARE_IMG.map(k => cell(chan(k).name, netIco(k), () => { if (NET[k]) store.set("pf", k); return sendImage(k, card, { text: caption() }); })),
       cell("Plus", ico(ICONS.more), () => sendImage(pf(), card, { text: caption(), any: true })));
-    const more = h("details", { className: "faq", open: adv },
-      h("summary", {}, SI(ICONS.palette), h("span", { className: "sl" }, "Personnaliser l’image")),
-      h("div", { className: "sh-advb" },
-        h("div", { className: "sh-prevbox" }, img),
-        h("span", { className: "lbl" }, "Format"), chips(IMG_FORMATS, "fmt"),
-        h("span", { className: "lbl" }, "Style"), chips(IMG_THEMES, "sty"),
-        lst(toggleRow(ICONS.link, "Lien visible sur l’image", null, shareOpt("link") === "1", v => { setOpt("link", v ? "1" : "0"); refresh(); }),
-          srowBtn(ICONS.palette, "Créer mon propre style", null, async () => { closeSheet(true); await go("/perso"); }))));
-    more.ontoggle = () => { adv = more.open; if (adv) refresh(); };
     paintGuide();
     body.replaceChildren(...[
       own ? h("div", { className: "linkbox" }, h("span", { className: "lbl" }, "Ton lien"),
@@ -785,7 +780,7 @@ function openShare(net0, card, o = {}) {
           navigator.share ? pbtn("Envoyer", () => navigator.share({ title: "MistDrop", text: msgText(false), url: myUrl() }).catch(e => { if (e.name !== "AbortError") throw e; }), "soft", ICONS.share) : null)) : null,
       h("h3", { className: "sec" }, own ? "Poster ta carte en image" : "Envoyer l’image"), grid,
       own ? h("h3", { className: "sec" }, "Comment partager ton lien ?") : null, own ? guideBox : null,
-      lst(srowBtn(ICONS.down, "Enregistrer l’image", IMG_FORMATS[shareOpt("fmt")]?.name, async () => download(await build()))), lst(more)].filter(Boolean));
+      lst(srowBtn(ICONS.down, "Enregistrer l’image", null, async () => download(await build())), srowBtn(ICONS.palette, "Personnaliser ma story", "Couleurs, photo et polices", async () => { closeSheet(true); await go("/perso"); }))].filter(Boolean));
   };
   draw();
   if (o.guide && own) setTimeout(() => guideBox.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" }), 180);
@@ -868,7 +863,7 @@ const views = {
     const chk = () => { b.disabled = !(i1.value && i2.value); }; i1.oninput = chk; i2.oninput = chk;
     const f = h("form", { className: "fs", onsubmit: act(async () => { const captcha = cap.token(); try { await api("login", "POST", { pseudo: i1.value.trim(), password: i2.value, captcha }); } catch (e) { cap.reset(); throw e; } await go("/accueil"); }) }, l1, l2, cap.box, b, link("Créer un compte", "/age", "ghost"), h("p", { className: "hint" }, link("Mot de passe oublié ?", "/recuperation", "u")));
     setTimeout(() => i1.focus(), 50);
-    return screen("dark", back(), h("h1", { className: "sh" }, "Content de te revoir"), f);
+    return screen("dark ctr", back(), h("h1", { className: "sh" }, "Content de te revoir"), f);
   },
 
   recover() {
@@ -883,7 +878,7 @@ const views = {
       app.replaceChildren(recoveryScreen(r.recovery));
     }) }, l0, l1, l2, cap.box, b, h("p", { className: "hint" }, "Le code t’a été montré à la création du compte. Tu as perdu le code et le mot de passe ? Le compte ne peut pas être récupéré."));
     setTimeout(() => i0.focus(), 50);
-    return screen("dark", back(), h("h1", { className: "sh" }, "Mot de passe oublié"), f);
+    return screen("dark ctr", back(), h("h1", { className: "sh" }, "Mot de passe oublié"), f);
   },
 
   async accueil() {
@@ -994,7 +989,13 @@ const views = {
       const c = rankC.get(key);
       if (c) paint(c.d); else list.replaceChildren(h("div", { className: "empty" }, h("span", {}, "Chargement…")));
       if (c && Date.now() - c.t < 20000) return;
-      const d = await rawApi("ranking/" + key); rankC.set(key, { t: Date.now(), d });
+      let d;
+      try { d = await rawApi("ranking/" + key); }
+      catch (x) {
+        if (cur === key && !c) list.replaceChildren(h("div", { className: "empty" }, h("b", {}, x.status === 0 ? "Classement indisponible hors connexion" : "Chargement impossible"), h("span", {}, x.message), pbtn("Réessayer", () => show(key), "soft")));
+        return;
+      }
+      rankC.set(key, { t: Date.now(), d });
       if (cur === key) paint(d);
     };
     for (const [k, label] of [["week", "Semaine"], ["month", "Mois"], ["all", "Général"]]) {
@@ -1044,6 +1045,7 @@ const views = {
         row(ICONS.left, "Me déconnecter", null, async () => { await pushOff(); await api("logout", "POST"); await go("/"); }),
         open(ICONS.trash, "Supprimer mon compte", null, delPanel, "danger"))),
       blk("Application", lst(
+        lrow(ICONS.shield, "Autorisations", "Notifications, appareil photo, photos…", "/autorisations"),
         row(ICONS.refresh, upd ? "Mettre à jour" : "Mises à jour", sv(upd ? plural(upd.n, "nouveauté", "nouveautés") : "À jour"), async () => {
           if (upd) return openUpdate();
           await checkUpdate();
@@ -1064,6 +1066,7 @@ const views = {
     let p;
     try { p = await api("user/" + encodeURIComponent(pseudo)); }
     catch (e) { return unavailableProfile(pseudo, e.status ?? 500); }
+    if (!p?.pseudo) return unavailableProfile(pseudo, 404);
     const t0 = Date.now(), hp = h("input", { name: "website", tabIndex: -1, autocomplete: "off", className: "hp", ariaHidden: "true" });
     const text = h("textarea", { name: "text", maxLength: 300, required: true, placeholder: "Écris ton message…", ariaLabel: "Message" }), count = h("small", { className: "cnt" }, "0/300");
     const dk = "dr:" + p.pseudo; text.value = store.get(dk) || "";
@@ -1230,7 +1233,7 @@ function gate() {
   const wait = () => {
     if (!window.turnstile) return ++tries > 100 ? (msg.textContent = "Le CAPTCHA n’a pas pu se charger (bloqueur de pub ?). Recharge la page.") : setTimeout(wait, 100);
     id = turnstile.render(box, {
-      sitekey: cfg.siteKey, theme: "auto",
+      sitekey: cfg.siteKey, theme: "dark", size: "flexible",
       callback: async token => {
         try {
           msg.textContent = "Vérification…";
@@ -1251,7 +1254,7 @@ function captchaBox() {
   const wait = () => {
     if (id !== undefined) return;
     if (!window.turnstile || !box.isConnected) return ++tries > 150 ? (box.textContent = "Le CAPTCHA n’a pas pu se charger (bloqueur de pub ?). Recharge la page.") : setTimeout(wait, 100);
-    id = turnstile.render(box, { sitekey: cfg.siteKey, theme: "auto", "timeout-callback": () => turnstile.reset(id), "expired-callback": () => turnstile.reset(id) });
+    id = turnstile.render(box, { sitekey: cfg.siteKey, theme: "dark", size: "flexible", "timeout-callback": () => turnstile.reset(id), "expired-callback": () => turnstile.reset(id) });
   };
   setTimeout(wait, 50);
   return {
@@ -1291,6 +1294,21 @@ function unavailableProfile(pseudo, status) {
 }
 
 const FLAME = '<svg viewBox="0 0 120 140" aria-hidden="true"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe0ff"/><stop offset=".55" stop-color="#5ea6ff"/><stop offset="1" stop-color="#1650d6"/></linearGradient></defs><path fill="url(#fg)" d="M58 4c6 26 46 46 46 84 0 28-20 48-45 48S14 117 14 90c0-18 9-32 20-42 1 13 7 20 14 22C40 44 46 22 58 4z"/><path fill="#ffffff" opacity=".85" d="M60 68c4 16 22 24 22 44 0 13-10 21-22 21s-22-8-22-21c0-12 8-18 12-27 2 7 5 10 9 11-3-10-2-19 1-28z"/></svg>';
+const ERR_ICON = '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>';
+const NET_ICON = '<path d="M2.5 9a15 15 0 0 1 5-3M21.5 9a15 15 0 0 0-9.5-3.7M5.500 12.700a10 10 0 0 1 3.500-2.200M18.500 12.700a10 10 0 0 0-3-2M8.800 16.200a5 5 0 0 1 6.400 0M12 20h.01M3 3l18 18"/>';
+function errorView(e, retry = start) {
+  const net = e?.status === 0 || e?.offline, st = e?.status;
+  const [t, m] = net ? ["Pas de connexion", "Cette page a besoin d’Internet. Vérifie ton réseau puis réessaie. Les pages déjà ouvertes restent disponibles."]
+    : st === 404 ? ["Introuvable", "Cette page ou ce profil n’existe pas, ou a été supprimé."]
+    : st === 401 ? ["Session expirée", "Reconnecte-toi pour continuer."]
+    : st === 429 ? ["Trop de tentatives", "Attends quelques instants avant de réessayer."]
+    : st >= 500 ? ["Problème de serveur", "Ce n’est pas ta faute. Réessaie dans un instant."]
+    : ["Chargement impossible", e?.message || "Une erreur est survenue. Réessaie."];
+  return h("div", { className: "errview", role: "alert" }, h("span", { className: "eico" + (net ? " net" : "") }, ico(net ? NET_ICON : ERR_ICON)),
+    h("h2", {}, t), h("p", {}, m),
+    h("div", { className: "erow" }, pbtn("Réessayer", retry, "pri", ICONS.refresh), st === 401 ? link("Me connecter", "/connexion", "pillbtn") : cfg?.user ? link("Retour à l’accueil", "/accueil", "pillbtn") : link("Accueil", "/", "pillbtn")));
+}
+
 function showStreak() {
   const n = touchStreak(), done = (n - 1) % 7 + 1, first = n - done;
   store.set("seenStreak", new Date().toDateString());
@@ -1308,11 +1326,11 @@ function showStreak() {
 
 const swap = fn => {
   fn();
-  if (!reduced) app.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.22,1,.36,1)" });
+  if (!reduced) app.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
 };
 let navTok = 0;
 const go = async path => { history.pushState(null, "", path); await start(); };
-const AUTHED = ["accueil", "boite", "classement", "reglages", "perso", "moi"], LEGACY = ["jouer", "messages", "amis", "groupes", "groupe", "profil"];
+const AUTHED = ["accueil", "boite", "classement", "reglages", "perso", "moi", "autorisations"], LEGACY = ["jouer", "messages", "amis", "groupes", "groupe", "profil"];
 
 let shownPath = "";
 async function start() {
@@ -1340,7 +1358,7 @@ async function start() {
     if (s0 === "motdepasse" && !/^[a-z0-9_]{3,20}$/.test(ob.pseudo)) return go("/pseudo");
 
     const V = p.startsWith("/@") && seg[1] === "profil" ? () => PAGES.membre(seg[0].slice(1)) : p.startsWith("/@") ? () => views.profile(decodeURIComponent(p.slice(2)))
-      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, recuperation: views.recover, moi: PAGES.moi, accueil: views.accueil, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), classement: views.classement, reglages: views.settings, perso: views.perso, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits, tutoriel: views.tuto }[s0] || views.splash;
+      : { "": views.splash, age: views.age, plateforme: views.plat, pseudo: views.pseudo, motdepasse: views.pw, connexion: views.login, recuperation: views.recover, moi: PAGES.moi, autorisations: PAGES.perms, accueil: views.accueil, boite: () => seg[1] ? views.detail(seg[1]) : views.inbox(), classement: views.classement, reglages: views.settings, perso: views.perso, telecharger: views.getapp, dons: views.donate, aide: views.help, confidentialite: views.privacy, credits: views.credits, tutoriel: views.tuto }[s0] || views.splash;
     const tok = ++navTok, slow = setTimeout(() => app.classList.add("loading"), 140);
     let view; try { view = await V(); } finally { clearTimeout(slow); app.classList.remove("loading"); }
     if (tok !== navTok) return;
@@ -1350,15 +1368,15 @@ async function start() {
       closePlus(); const shell = authed || subShell;
       syncNav(shell && !(s0 === "boite" && seg[1]));
       document.body.classList.toggle("app", shell); document.body.classList.toggle("step", steps || s0 === "tutoriel");
-      $("#nav").replaceChildren(themeBtn(), ...(cfg.user ? [] : [link("Connexion", "/connexion", "btn")]));
+      $("#nav").replaceChildren(themeBtn(), ...(cfg.user || steps ? [] : [link("Connexion", "/connexion", "btn")])); document.body.classList.toggle("splash", s0 === "");
       PAGES.top(shell, p.startsWith("/@") ? "membre" : s0);
       app.className = shell ? "appmain" : p.startsWith("/@") ? "narrow" : "page"; app.dataset.v = p.startsWith("/@") ? "profile" : s0 || "splash";
       app.replaceChildren(...list); scrollTo({ top: restoreY ?? (same ? y : 0), behavior: "instant" }); restoreY = null; saveState();
       if (s0 === "accueil" && !$(".streak") && store.get("seenStreak") !== new Date().toDateString()) showStreak();
     });
   } catch (e) {
-    cfg = null;
-    swap(() => { navEl.hidden = true; app.className = "page"; document.body.classList.remove("app"); app.replaceChildren(card(e.message, btn("Réessayer", start, "pillbtn pri"))); });
+    if (!cfg?.user) cfg = null;
+    swap(() => { navEl.hidden = true; app.className = "page"; document.body.classList.remove("app", "step", "splash"); app.replaceChildren(errorView(e, start)); });
   }
 }
 
@@ -1368,5 +1386,8 @@ onpopstate = () => {
   if (sheetEl) { if (sheetEl._closable === false) history.pushState({ sheet: 1 }, "", location.href); else closeSheet(true); return; }
   start();
 };
+addEventListener("offline", () => setOffline(true));
+addEventListener("online", () => { setOffline(false); toast("De nouveau en ligne", ICONS.check); if (stale) { stale = false; cfg = null; start(); } });
+if (offline) document.body.classList.add("offline");
 navigator.serviceWorker?.register("/sw.js");
 start();

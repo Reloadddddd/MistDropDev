@@ -1,17 +1,66 @@
-const C = "md-v37";
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
+/* MistDrop : l'interface reste disponible hors connexion (coque de l'app + dernières données) */
+const V = "md-v38", SHELL = V + "-shell", API = "md-api-v1";
+const PRE = ["/", "/index.html", "/style.css", "/app.js", "/pages.js", "/boot.js", "/manifest.webmanifest", "/logo.png", "/icon-180.png", "/icon-192.png", "/icon-512.png"];
+const CACHEABLE_API = /^\/api\/(config|inbox|me|u\/|user\/|rank)/;
+
+self.addEventListener("install", e => e.waitUntil(
+  caches.open(SHELL).then(c => Promise.all(PRE.map(u => c.add(new Request(u, { cache: "reload" })).catch(() => { })))).then(() => self.skipWaiting())));
+self.addEventListener("activate", e => e.waitUntil(
+  caches.keys().then(k => Promise.all(k.filter(x => ![SHELL, API].includes(x)).map(x => caches.delete(x)))).then(() => clients.claim())));
+self.addEventListener("message", e => { if (e.data === "clear-api") e.waitUntil(caches.delete(API)); });
+
+const timeout = (req, ms) => {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  return fetch(req, { signal: ctl.signal }).finally(() => clearTimeout(t));
+};
+const tagged = (res, name) => { const h = new Headers(res.headers); h.set(name, "1"); return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h }); };
+const offlineJson = () => new Response(JSON.stringify({ error: "Hors connexion" }), { status: 503, headers: { "Content-Type": "application/json", "x-mist-offline": "1", "Cache-Control": "no-store" } });
+
 self.addEventListener("fetch", e => {
   const r = e.request, u = new URL(r.url);
-  if (r.method === "GET" && u.origin === location.origin && /\.(js|css|png|webmanifest)$/.test(u.pathname)) {
-    e.respondWith(caches.open(C).then(async c => {
+  if (r.method !== "GET") return;
+
+  // données de l'API : réseau d'abord, dernière copie si hors connexion
+  if (u.origin === location.origin && u.pathname.startsWith("/api/")) {
+    if (!CACHEABLE_API.test(u.pathname)) return;
+    e.respondWith((async () => {
+      const c = await caches.open(API);
+      try {
+        const res = await timeout(r, 8000);
+        if (res.ok) c.put(r.url, res.clone());
+        return res;
+      } catch {
+        const hit = await c.match(r.url);
+        return hit ? tagged(hit, "x-mist-cache") : offlineJson();
+      }
+    })());
+    return;
+  }
+
+  // pages : réseau d'abord, sinon la coque de l'app (toute l'interface reste là)
+  if (r.mode === "navigate") {
+    e.respondWith((async () => {
+      const c = await caches.open(SHELL);
+      try {
+        const res = await timeout(r, 5000);
+        if (res.ok && (res.headers.get("content-type") || "").includes("text/html")) c.put("/index.html", res.clone());
+        return res;
+      } catch {
+        return (await c.match("/index.html")) || (await c.match("/")) || new Response("MistDrop est hors ligne. Reviens quand tu as du réseau.", { status: 503, headers: { "Content-Type": "text/plain;charset=utf-8" } });
+      }
+    })());
+    return;
+  }
+
+  // fichiers de l'app : copie locale tout de suite, mise à jour en arrière-plan
+  if (u.origin === location.origin && /\.(js|css|png|svg|ico|webmanifest|woff2?)$/.test(u.pathname)) {
+    e.respondWith(caches.open(SHELL).then(async c => {
       const old = await c.match(r);
-      const net = fetch(r).then(x => { if (x.ok) c.put(r, x.clone()); return x; }).catch(() => old);
+      const net = fetch(r).then(x => { if (x.ok) c.put(r, x.clone()); return x; }).catch(() => old || Response.error());
       return old || net;
     }));
     return;
   }
-  if (r.mode === "navigate") e.respondWith(fetch(r).catch(() => new Response("MistDrop est hors ligne.", { headers: { "Content-Type": "text/plain;charset=utf-8" } })));
 });
 
 self.addEventListener("push", e => {

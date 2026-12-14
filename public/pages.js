@@ -97,10 +97,10 @@ const PAGES = {
       bio.el.value.trim() ? h("p", {}, bio.el.value.trim()) : null].filter(Boolean));
 
     // photo
-    const choose = () => photoSheet(v => { pic = v; paint(); photoRow(); toast("Photo prête, pense à enregistrer"); });
+    const choose = () => photoSheet(v => { pic = v; paint(); photoRow(); persist(); });
     const photoRow = () => photo.replaceChildren(...[
       pbtn(pic ? "Changer la photo" : "Ajouter une photo", choose, "tonal", CAMERA_ICON),
-      pic ? btn("Retirer", () => { pic = ""; paint(); photoRow(); }, "pillbtn ghostred") : null].filter(Boolean));
+      pic ? btn("Retirer", () => { pic = ""; paint(); photoRow(); persist(); }, "pillbtn ghostred") : null].filter(Boolean));
     const photo = h("div", { className: "photorow" });
     photoRow();
 
@@ -108,13 +108,23 @@ const PAGES = {
     const dots = { online: "online", idle: "idle", dnd: "dnd", invisible: "invisible" };
     const seg = h("div", { className: "stseg", role: "radiogroup", ariaLabel: "Présence" });
     const drawSeg = () => seg.replaceChildren(...Object.entries(STATUS).map(([k, t]) =>
-      h("button", { type: "button", role: "radio", ariaChecked: String(k === st), className: k === st ? "on" : "", onclick: () => { st = k; drawSeg(); paint(); } }, h("i", { className: "dot " + dots[k] }), t)));
+      h("button", { type: "button", role: "radio", ariaChecked: String(k === st), className: k === st ? "on" : "", onclick: () => { st = k; drawSeg(); paint(); persist(); } }, h("i", { className: "dot " + dots[k] }), t)));
     drawSeg(); paint();
 
-    const save = pbtn("Enregistrer le profil", async () => {
-      await api("profile", "POST", { name: name.el.value, status: st, activity: activity.el.value, bio: bio.el.value, avatar: pic });
-      mine = null; toast("Profil enregistré"); await start();
-    }, "pri");
+    // enregistrement automatique + popup « Enregistré »
+    let timer = 0, pending = false, queue = Promise.resolve();
+    const persist = () => {
+      clearTimeout(timer); pending = false;
+      queue = queue.then(async () => {
+        const data = { name: name.el.value, status: st, activity: activity.el.value, bio: bio.el.value, avatar: pic };
+        await api("profile", "POST", data);
+        mine = { ...(mine || {}), pseudo: p.pseudo, ...data };
+        document.querySelector("#nav a[href='/moi']")?.replaceChildren(avatar(mine));
+        toast("Enregistré", ICONS.check);
+      }).catch(x => toast(x.message || "Enregistrement impossible, réessaie"));
+    };
+    const later = () => { pending = true; clearTimeout(timer); timer = setTimeout(persist, 900); };
+    [name, activity, bio].forEach(f => { f.el.addEventListener("input", later); f.el.addEventListener("change", () => { if (pending) persist(); }); });
 
     // chercher un profil
     const q = h("input", { className: "fi", placeholder: "pseudo", ariaLabel: "Pseudo à chercher", autocapitalize: "none", onkeydown: k => { if (k.key === "Enter") look(); } });
@@ -124,10 +134,66 @@ const PAGES = {
       blk("Photo", card(photo, h("p", { className: "hint left" }, "Prends une photo ou choisis-en une. Elle est recadrée en carré et réduite automatiquement."))),
       blk("Informations", card(name.box, activity.box, bio.box)),
       blk("Présence", card(seg)),
-      save,
+      h("p", { className: "hint" }, "Tes modifications s’enregistrent toutes seules."),
       blk("Voir un profil", lst(lrow(ICONS.link, "Mon profil public", "Ce que les autres voient", "/@" + p.pseudo + "/profil")),
         card(h("div", { className: "searchrow" }, q, pbtn("Voir", look, "tonal")))),
     ];
+  },
+  async perms() {
+    const query = async name => { try { return (await navigator.permissions.query({ name })).state; } catch { return null; } };
+    const BELL = ICONS.bell, GALLERY = IMAGE_ICON, CAM = CAMERA_ICON;
+    const box = h("div", { className: "perm stack" });
+
+    const stateOf = {
+      notif: () => !("Notification" in window) ? "unsupported" : Notification.permission === "granted" ? "granted" : Notification.permission === "denied" ? "denied" : "prompt",
+      cam: async () => !navigator.mediaDevices?.getUserMedia ? "unsupported" : ((await query("camera")) || "prompt").replace("default", "prompt"),
+      store: async () => !navigator.storage?.persist ? "unsupported" : (await navigator.storage.persisted()) ? "granted" : "prompt",
+      clip: async () => !navigator.clipboard?.writeText ? "unsupported" : ((await query("clipboard-write")) || "granted"),
+    };
+    const ask = {
+      notif: async () => { if (native) { native.requestNotifications?.(); store.set("alerts", "1"); return; } store.set("alerts", "1"); await pushOn(); pushFor = cfg.user.pseudo; },
+      cam: async () => {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error("L’appareil photo n’est pas disponible sur cet appareil.");
+        try { (await navigator.mediaDevices.getUserMedia({ video: true, audio: false })).getTracks().forEach(t => t.stop()); }
+        catch (e) { throw new Error(e.name === "NotAllowedError" ? "Appareil photo refusé. Autorise-le dans les réglages du navigateur ou du téléphone." : "Aucun appareil photo détecté."); }
+      },
+      photos: async () => new Promise(done => {
+        const input = h("input", { type: "file", accept: "image/*", hidden: true });
+        input.addEventListener("change", () => { input.remove(); done(); }); input.addEventListener("cancel", () => { input.remove(); done(); });
+        document.body.append(input); input.click();
+      }),
+      store: async () => { if (!(await navigator.storage.persist())) throw new Error("Le navigateur a refusé le stockage permanent pour le moment."); },
+      clip: async () => { await navigator.clipboard.writeText(myUrl()); toast("Lien copié", ICONS.check); },
+    };
+    const NAMES = { granted: ["Autorisé", "ok"], denied: ["Refusé", "no"], prompt: ["À autoriser", ""], unsupported: ["Indisponible", ""] };
+    const row = (icon, label, sub, key, state, btnLabel) => {
+      const [txt, cls] = NAMES[state] || NAMES.prompt;
+      const canAsk = state === "prompt" || (key === "photos") || (key === "clip" && state !== "denied" && state !== "unsupported");
+      const right = canAsk ? pbtn(btnLabel, async () => { await ask[key](); await draw(); }, "tonal")
+        : h("span", { className: "pstate " + cls }, txt);
+      const hint = state === "denied" ? "Bloqué : réactive-le dans les réglages du navigateur (cadenas près de l’adresse) ou du téléphone." : sub;
+      return h("div", { className: "srow info" }, SI(icon), h("span", { className: "sl" }, label, h("small", {}, hint)), right);
+    };
+    const draw = async () => {
+      const [cam, st, clip] = await Promise.all([stateOf.cam(), stateOf.store(), stateOf.clip()]), notif = stateOf.notif();
+      box.replaceChildren(
+        h("p", { className: "muted" }, "Autorise chaque accès séparément, quand tu veux. Tu peux aussi les retirer dans les réglages de ton navigateur ou de ton téléphone."),
+        lst(
+          row(BELL, "Notifications", "Être prévenu dès qu’on t’écrit, même app fermée", "notif", notif, "Autoriser"),
+          row(CAM, "Appareil photo", "Prendre ta photo de profil", "cam", cam, "Autoriser"),
+          row(GALLERY, "Photos et fichiers", "Choisir une image dans ta galerie ou tes fichiers", "photos", "prompt", "Choisir"),
+          row(ICONS.down, "Stockage hors connexion", "Garder tes données sur l’appareil pour ouvrir l’app sans réseau", "store", st, "Autoriser"),
+          row(ICONS.copy, "Presse-papiers", "Copier ton lien en un geste", "clip", clip, "Tester")),
+        pbtn("Tout autoriser", async () => {
+          for (const k of ["notif", "cam", "store"]) {
+            const s = k === "notif" ? stateOf.notif() : await stateOf[k]();
+            if (s === "prompt") { try { await ask[k](); } catch (e) { toast(e.message); } }
+          }
+          await draw(); toast("Autorisations mises à jour", ICONS.check);
+        }, "pri", ICONS.shield));
+    };
+    await draw();
+    return [h("header", { className: "top" }, back(), h("div", { className: "tt" }, h("h1", { className: "pgt" }, "Autorisations"), h("p", { className: "cap" }, "Choisis ce que MistDrop peut utiliser"))), box];
   },
   async membre(pseudo) {
     const p = await api("u/" + encodeURIComponent(pseudo));

@@ -1,6 +1,16 @@
 {
-  "v": "2026.12.13-39",
+  "v": "2026.12.13-40",
   "releases": [
+    {
+      "v": "2026.12.13-40",
+      "notes": [
+        "Mode hors connexion : l’app s’ouvre avec toute son interface et affiche « Hors connexion »",
+        "Nouvelle page Autorisations : notifications, appareil photo, photos, stockage",
+        "Thème bleu nuit ou noir, sans blanc ni effets lumineux",
+        "Connexion et inscription sans défilement, plus stables",
+        "Messages d’erreur clairs, partage simplifié, navigation plus fluide"
+      ]
+    },
     {
       "v": "2026.12.13-39",
       "notes": [
